@@ -2265,12 +2265,35 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
     const isCSV  = /\.csv$/i.test(file.name);
     const isJSON = /\.json$/i.test(file.name);
 
-    const finish = items => {
+    const finish = async items => {
       if (!items || !items.length) { setImportMsg('No records found — check the file format.'); setImporting(false); return; }
       items = items.map(i => ({...i, owner:importOwner, assignedTo:importOwner}));
+      if (bulkEnrich && token && settings.apolloApiKey) {
+        setEnrichProgress(`Enriching with Apollo… 0 / ${items.length}`);
+        let hits = 0;
+        for (let i = 0; i < items.length; i++) {
+          try {
+            const r = await apiFetch('/api/apollo/enrich-person','POST',{name:items[i].contactName,company:items[i].company,linkedInUrl:items[i].linkedInUrl||''},token);
+            if (r.ok && r.person) {
+              const p = r.person;
+              if (p.email && !items[i].email) items[i].email = p.email;
+              if (p.phone && !items[i].phone) items[i].phone = p.phone;
+              if (p.linkedInUrl && !items[i].linkedInUrl) items[i].linkedInUrl = p.linkedInUrl;
+              if (p.title && items[i].title === 'Unknown') items[i].title = p.title;
+              items[i].apolloEnriched = true;
+              hits++;
+            }
+          } catch(e) {}
+          if ((i+1) % 5 === 0 || i === items.length-1) setEnrichProgress(`Enriching with Apollo… ${i+1} / ${items.length} (${hits} matched)`);
+          await new Promise(r => setTimeout(r, 400)); // stay under Apollo rate limit
+        }
+        setEnrichProgress('');
+        setImportMsg(`Imported ${items.length} record${items.length!==1?'s':''} · Apollo enriched ${hits} of ${items.length}. Duplicates skipped automatically.`);
+      } else {
+        setImportMsg(`Imported ${items.length} record${items.length!==1?'s':''} into ${importTarget==='contacts'?'Contacts Research':'ERP Research'}. Duplicates are skipped automatically.`);
+      }
       if (importTarget === 'contacts') onImportResearch(items);
       else onImportERP(items);
-      setImportMsg(`Imported ${items.length} record${items.length!==1?'s':''} into ${importTarget==='contacts'?'Contacts Research':'ERP Research'}. Duplicates are skipped automatically.`);
       setImporting(false);
     };
 
