@@ -2303,16 +2303,23 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
             </div>
             <div className="form-group">
               <label>SELECT FILE</label>
-              <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
-                <input ref={importFileRef} type="file" accept=".csv,.json" style={{display:'none'}} onChange={handleImportFile}/>
-                <button className="btn btn-primary" onClick={()=>{setImportMsg('');importFileRef.current.click();}}>⬆ Choose File & Import</button>
-                <span style={{fontSize:12,color:'var(--text-muted)'}}>Accepts LinkedIn CSV exports or research JSON files</span>
+              <input ref={importFileRef} type="file" accept=".xlsx,.csv,.json" style={{display:'none'}} onChange={handleImportFile}/>
+              <div
+                onClick={()=>{setImportMsg('');importFileRef.current.click();}}
+                onDragOver={e=>{e.preventDefault();setDragOver(true);}}
+                onDragLeave={()=>setDragOver(false)}
+                onDrop={handleDrop}
+                style={{border:`2px dashed ${dragOver?'var(--rh-crimson)':'var(--border)'}`,borderRadius:10,padding:'28px 20px',textAlign:'center',cursor:'pointer',background:dragOver?'var(--primary-light)':'var(--bg)',transition:'all .15s'}}>
+                <div style={{fontSize:28,marginBottom:8}}>📂</div>
+                <div style={{fontWeight:600,fontSize:14,color:'var(--rh-navy)',marginBottom:4}}>{importing?'Importing…':'Drop file here or click to browse'}</div>
+                <div style={{fontSize:12,color:'var(--text-muted)'}}>Supports LinkedIn Sales Navigator <strong>.xlsx</strong>, LinkedIn Connections <strong>.csv</strong>, or research <strong>.json</strong></div>
               </div>
-              {importMsg&&<div style={{marginTop:10,padding:'10px 14px',borderRadius:'var(--radius)',background:importMsg.startsWith('Import failed')?'#fff0f0':'#f0faf4',border:'1px solid',borderColor:importMsg.startsWith('Import failed')?'var(--danger)':'#2e7d32',fontSize:13,color:importMsg.startsWith('Import failed')?'var(--danger)':'#1a5c47'}}>{importMsg}</div>}
+              {importMsg&&<div style={{marginTop:10,padding:'10px 14px',borderRadius:'var(--radius)',background:importMsg.startsWith('Import failed')||importMsg.startsWith('No records')||importMsg.startsWith('Unsupported')||importMsg.startsWith('XLSX')||importMsg.startsWith('CSV')||importMsg.startsWith('JSON')?'#fff0f0':'#f0faf4',border:'1px solid',borderColor:importMsg.startsWith('Import failed')||importMsg.startsWith('No records')||importMsg.startsWith('Unsupported')||importMsg.startsWith('XLSX')||importMsg.startsWith('CSV')||importMsg.startsWith('JSON')?'var(--danger)':'#2e7d32',fontSize:13,color:importMsg.startsWith('Import failed')||importMsg.startsWith('No records')||importMsg.startsWith('Unsupported')||importMsg.startsWith('XLSX')||importMsg.startsWith('CSV')||importMsg.startsWith('JSON')?'var(--danger)':'#1a5c47'}}>{importMsg}</div>}
             </div>
             <div style={{background:'var(--rh-teal-light)',borderLeft:'3px solid var(--rh-teal)',borderRadius:'var(--radius)',padding:'10px 14px',fontSize:12,color:'#1a5c47',lineHeight:1.7}}>
-              <strong>LinkedIn CSV:</strong> Go to LinkedIn → Me → Settings → Data Privacy → Get a copy of your data → Connections. Download the CSV and import it here.<br/>
-              <strong>Research JSON:</strong> Export from a Claude research session and import the <code style={{background:'rgba(0,0,0,0.06)',padding:'1px 4px',borderRadius:3}}>research.json</code> file directly.
+              <strong>LinkedIn Sales Navigator XLSX:</strong> In Sales Navigator → Lists → export your list as Excel. Drop the .xlsx here — owner will be set to whoever you selected above.<br/>
+              <strong>LinkedIn CSV:</strong> LinkedIn → Me → Settings → Data Privacy → Get a copy of your data → Connections → download CSV.<br/>
+              <strong>Research JSON:</strong> Export from a Claude research session and drop the <code style={{background:'rgba(0,0,0,0.06)',padding:'1px 4px',borderRadius:3}}>research.json</code> file directly.
             </div>
           </div>
         </>}
