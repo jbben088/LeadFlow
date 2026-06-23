@@ -1559,7 +1559,26 @@ function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='C
               <div className="panel-actions">
                 {selected.status!=='Promoted'&&selected.status!=='Archived'&&<button className="btn btn-primary btn-sm" onClick={()=>handlePromote(selected)}>→ Move to Active Leads</button>}
                 {selected.status==='Promoted'&&<span style={{color:'var(--success)',fontSize:13,fontWeight:600}}>✓ In Active Leads</span>}
+                {token&&<button className="btn btn-ghost btn-sm" style={{color:'var(--rh-teal)'}} disabled={enriching} onClick={async()=>{
+                  setEnriching(true); setEnrichMsg('');
+                  const r=await apiFetch('/api/apollo/enrich-person','POST',{name:selected.contactName,company:selected.company,linkedInUrl:selected.linkedInUrl},token);
+                  setEnriching(false);
+                  if(r.ok&&r.person){
+                    const p=r.person;
+                    const updated={...selected};
+                    if(p.email&&!selected.email) updated.email=p.email;
+                    if(p.phone&&!selected.phone) updated.phone=p.phone;
+                    if(p.linkedInUrl&&!selected.linkedInUrl) updated.linkedInUrl=p.linkedInUrl;
+                    if(p.title&&selected.title==='Unknown') updated.title=p.title;
+                    if(p.location) updated.location=p.location;
+                    updated.apolloEnriched=true;
+                    setItems(prev=>prev.map(i=>i.id===selected.id?updated:i));
+                    setSelected(updated);
+                    setEnrichMsg(`Found: ${[p.email,p.phone].filter(Boolean).join(' · ')||'profile matched, no new contact info'}`);
+                  } else { setEnrichMsg(r.error||'No Apollo match found.'); }
+                }}>{enriching?'Searching Apollo…':'🔍 Enrich with Apollo'}</button>}
               </div>
+              {enrichMsg&&<div style={{fontSize:11,padding:'2px 0 6px',color:enrichMsg.startsWith('No')||enrichMsg.startsWith('Apollo')?'var(--text-muted)':'#1a7a4a',fontWeight:500}}>{enrichMsg}</div>}
               <div className="panel-tabs" style={{marginTop:0}}><div className="panel-tab active" style={{color:'var(--rh-crimson)',borderBottomColor:'var(--rh-crimson)'}}>Research Details</div></div>
             </div>
             <div className="panel-body">
