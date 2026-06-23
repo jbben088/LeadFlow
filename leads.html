@@ -3376,7 +3376,7 @@ function App() {
       {activeTab==='events'&&<EventsConferencesModule token={token} events={events} setEvents={setEvents} settings={settings}/>}
 
       {/* MAINTENANCE MODULE */}
-      {activeTab==='maintenance'&&<MaintenanceModule settings={settings} setSettings={setSettings} onImportResearch={items=>setResearch(r=>[...items,...r.filter(x=>!items.find(i=>i.id===x.id))])} onImportERP={items=>setErpResearch(r=>[...items,...r.filter(x=>!items.find(i=>i.id===x.id))])} onExportNow={exportChanges} onRunResearch={async()=>{
+      {activeTab==='maintenance'&&<MaintenanceModule token={token} settings={settings} setSettings={setSettings} onImportResearch={items=>setResearch(r=>[...items,...r.filter(x=>!items.find(i=>i.id===x.id))])} onImportERP={items=>setErpResearch(r=>[...items,...r.filter(x=>!items.find(i=>i.id===x.id))])} onExportNow={exportChanges} onRunResearch={async()=>{
         const r=await apiFetch('/api/run-erp-research','POST',null,token);
         if(r.ok&&r.added>0){const ed=await apiFetch('/api/erp-research','GET',null,token);if(ed.ok&&Array.isArray(ed.items))setErpResearch(ed.items);}
         const sd=await apiFetch('/api/settings','GET',null,token);
