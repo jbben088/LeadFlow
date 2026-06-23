@@ -9,7 +9,9 @@ const PORT = process.env.PORT || 3031;
 
 // ── SQLite (built into Node.js 22+, no npm install needed) ────────────────────
 const { DatabaseSync } = require('node:sqlite');
-const db = new DatabaseSync(path.join(__dirname, 'leadflow.db'));
+// On Azure App Service, /home is persistent across restarts. Locally use the project folder.
+const DB_PATH = process.env.LEADFLOW_DB_PATH || path.join(process.env.HOME === '/home' ? '/home' : __dirname, 'leadflow.db');
+const db = new DatabaseSync(DB_PATH);
 
 db.exec(`
   PRAGMA journal_mode = WAL;
@@ -830,6 +832,137 @@ function searchApolloByName(apiKey, personName, orgHint) {
     req.end();
   });
 }
+
+// ── Apollo: paid person match (email + phone) ──────────────────────────────────
+function apolloMatchPerson(apiKey, fullName, company, linkedInUrl) {
+  const parts = (fullName || '').trim().split(/\s+/);
+  const firstName = parts[0] || '';
+  const lastName  = parts.slice(1).join(' ') || '';
+  return new Promise(resolve => {
+    const body = JSON.stringify({
+      first_name: firstName,
+      last_name:  lastName,
+      ...(company     ? { organization_name: company }    : {}),
+      ...(linkedInUrl ? { linkedin_url: linkedInUrl }     : {}),
+      reveal_personal_emails: true,
+      reveal_phone_number:    true,
+    });
+    const req = https.request({
+      hostname: 'api.apollo.io',
+      path: '/api/v1/people/match',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-cache',
+        'Authorization': `Bearer ${apiKey}`,
+        'content-length': Buffer.byteLength(body),
+      },
+      timeout: 15000,
+    }, res => {
+      let data = '';
+      res.on('data', c => data += c);
+      res.on('end', () => {
+        try {
+          const r = JSON.parse(data);
+          const p = r.person;
+          if (!p) { resolve(null); return; }
+          resolve({
+            contactName: p.name || `${p.first_name||''} ${p.last_name||''}`.trim() || fullName,
+            title:       p.title || p.headline || '',
+            company:     p.organization_name || (p.organization && p.organization.name) || company || '',
+            email:       p.email || (p.personal_emails||[])[0] || '',
+            phone:       (p.phone_numbers||[])[0]?.sanitized_number || '',
+            linkedInUrl: p.linkedin_url || p.linkedin_profile_url || linkedInUrl || '',
+            location:    p.city && p.state ? `${p.city}, ${p.state}` : (p.country || ''),
+            apolloEnriched: true,
+          });
+        } catch { resolve(null); }
+      });
+    });
+    req.on('error', () => resolve(null));
+    req.on('timeout', () => { req.destroy(); resolve(null); });
+    req.write(body);
+    req.end();
+  });
+}
+
+// ── Apollo: company people search (up to 10 decision-makers) ──────────────────
+function apolloCompanySearch(apiKey, companyName, titles) {
+  return new Promise(resolve => {
+    const defaultTitles = [
+      'CIO','CTO','CFO','COO','CEO','Chief Information Officer','Chief Technology Officer',
+      'VP of IT','VP Information Technology','Director of IT','Director of ERP',
+      'VP of Operations','Director of Operations','Chief Digital Officer',
+      'SVP IT','VP Finance','Chief Financial Officer',
+    ];
+    const body = JSON.stringify({
+      q_organization_name: companyName,
+      person_titles: titles && titles.length ? titles : defaultTitles,
+      page: 1,
+      per_page: 10,
+    });
+    const req = https.request({
+      hostname: 'api.apollo.io',
+      path: '/api/v1/mixed_people/api_search',
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-cache',
+        'Authorization': `Bearer ${apiKey}`,
+        'content-length': Buffer.byteLength(body),
+      },
+      timeout: 15000,
+    }, res => {
+      let data = '';
+      res.on('data', c => data += c);
+      res.on('end', () => {
+        try {
+          const r = JSON.parse(data);
+          const people = (r.people||[]).map(p => ({
+            contactName: p.name || `${p.first_name||''} ${p.last_name||''}`.trim(),
+            title:       p.title || p.headline || '',
+            company:     p.organization_name || (p.organization && p.organization.name) || companyName,
+            email:       p.email || '',
+            phone:       (p.phone_numbers||[])[0]?.sanitized_number || '',
+            linkedInUrl: p.linkedin_url || p.linkedin_profile_url || '',
+            location:    p.city && p.state ? `${p.city}, ${p.state}` : (p.country || ''),
+            apolloEnriched: true,
+          }));
+          resolve(people.length ? people : []);
+        } catch { resolve([]); }
+      });
+    });
+    req.on('error', () => resolve([]));
+    req.on('timeout', () => { req.destroy(); resolve([]); });
+    req.write(body);
+    req.end();
+  });
+}
+
+// ── API: enrich a single person via Apollo ─────────────────────────────────────
+R('POST', '/api/apollo/enrich-person', async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const settings = getSettings();
+  const apolloKey = (settings.apolloApiKey || '').trim();
+  if (!apolloKey) return jsonRes(res, 400, {ok:false, error:'No Apollo API key configured in Maintenance → Research AI.'});
+  const {name, company, linkedInUrl} = await parseBody(req);
+  if (!name) return jsonRes(res, 400, {ok:false, error:'name is required'});
+  const result = await apolloMatchPerson(apolloKey, name, company||'', linkedInUrl||'');
+  if (!result) return jsonRes(res, 200, {ok:false, error:'No match found in Apollo for this person.'});
+  jsonRes(res, 200, {ok:true, person: result});
+});
+
+// ── API: search people at a company via Apollo ─────────────────────────────────
+R('POST', '/api/apollo/people-search', async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const settings = getSettings();
+  const apolloKey = (settings.apolloApiKey || '').trim();
+  if (!apolloKey) return jsonRes(res, 400, {ok:false, error:'No Apollo API key configured in Maintenance → Research AI.'});
+  const {company, titles} = await parseBody(req);
+  if (!company) return jsonRes(res, 400, {ok:false, error:'company is required'});
+  const people = await apolloCompanySearch(apolloKey, company, titles||[]);
+  jsonRes(res, 200, {ok:true, people});
+});
 
 async function runNightlyERPResearch() {
   const settings = getSettings();
