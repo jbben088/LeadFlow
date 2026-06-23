@@ -2106,35 +2106,116 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
     }).filter(Boolean);
   };
 
-  // File import handler — supports JSON and CSV
+  // File import handler — supports JSON, CSV, and XLSX (including LinkedIn Sales Navigator)
   const [importMsg, setImportMsg] = useState('');
-  const handleImportFile = e => {
-    const file = e.target.files[0]; if (!file) return;
-    const reader = new FileReader();
-    reader.onload = ev => {
-      const text = ev.target.result;
-      const isCSV = /\.(csv)$/i.test(file.name) || (!text.trim().startsWith('{') && !text.trim().startsWith('['));
-      try {
-        let items;
-        if (isCSV) {
-          items = parseCSV(text);
-          if (!items || !items.length) { setImportMsg('CSV parse failed — could not find a Name/Company header row.'); e.target.value=''; return; }
-          // Patch owner/source
-          items = items.map(i => ({...i, owner:importOwner, assignedTo:importOwner}));
-        } else {
-          const data = JSON.parse(text);
-          const incoming = Array.isArray(data) ? data : (data.items||data.research||data.findings||[]);
-          if (!incoming.length) throw new Error('empty');
-          items = incoming.map(i => ({...i, owner:importOwner, assignedTo:i.assignedTo||importOwner, source:i.source||file.name, id:i.id||uid(), status:i.status||'New', promotedLeadId:null}));
-        }
-        if (importTarget === 'contacts') onImportResearch(items);
-        else onImportERP(items);
-        setImportMsg('Imported ' + items.length + ' record' + (items.length !== 1 ? 's' : '') + ' into ' + (importTarget === 'contacts' ? 'Contacts Research' : 'ERP Research') + '. Duplicates (matching LinkedIn URL) are skipped automatically.');
-      } catch(err) { setImportMsg('Import failed — ' + (isCSV ? 'could not parse the CSV file.' : 'expected a JSON array of research items.')); }
-      e.target.value = '';
-    };
-    reader.readAsText(file);
+  const [importing, setImporting] = useState(false);
+
+  const parseXLSX = arrayBuffer => {
+    const wb = XLSX.read(arrayBuffer, {type:'array'});
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const rawRows = XLSX.utils.sheet_to_json(ws, {defval:''});
+    if (!rawRows.length) return null;
+    // LinkedIn Sales Navigator puts "Notes:" in cell A1 and real headers in row 2
+    // Detect by checking if first row's first value looks like a preamble
+    const firstKey = Object.keys(rawRows[0])[0] || '';
+    const firstVal = String(rawRows[0][firstKey] || '');
+    let dataRows = rawRows;
+    let colFirst, colLast, colUrl, colEmail, colCompany, colPosition;
+    if (/notes/i.test(firstKey) && /first.?name/i.test(firstVal)) {
+      // Header is in row 0's values, data starts at row 1
+      const hdr = rawRows[0];
+      const keys = Object.keys(hdr);
+      const hvals = keys.map(k => String(hdr[k]).toLowerCase().trim());
+      const ci = name => { const i = hvals.findIndex(h => h.includes(name)); return i >= 0 ? keys[i] : null; };
+      colFirst = ci('first name'); colLast = ci('last name');
+      colUrl = ci('url'); colEmail = ci('email address') || ci('email');
+      colCompany = ci('company'); colPosition = ci('position') || ci('title');
+      dataRows = rawRows.slice(1);
+    } else {
+      // Normal XLSX — headers are actual column names
+      const ci = name => { const k = Object.keys(rawRows[0]).find(k => k.toLowerCase().includes(name)); return k || null; };
+      colFirst = ci('first name') || ci('first'); colLast = ci('last name') || ci('last');
+      colUrl = ci('url') || ci('linkedin'); colEmail = ci('email');
+      colCompany = ci('company'); colPosition = ci('position') || ci('title');
+    }
+    const today = new Date().toISOString().slice(0,10);
+    return dataRows.map(row => {
+      const g = k => k ? String(row[k]||'').trim() : '';
+      const firstName = g(colFirst); const lastName = g(colLast);
+      const contactName = (firstName + ' ' + lastName).trim() || g(colUrl);
+      if (!contactName || contactName.length < 3) return null;
+      return {
+        id: uid(),
+        contactName,
+        company: g(colCompany) || 'Unknown',
+        title: g(colPosition) || 'Unknown',
+        linkedInUrl: g(colUrl),
+        email: g(colEmail),
+        sector:'', industry:'', companySize:'',
+        opportunityScore: 4,
+        recommendedServiceLine:'', currentPlatform:'',
+        signals: ['LinkedIn Connection', g(colPosition) ? `Title: ${g(colPosition)}` : ''].filter(Boolean),
+        primarySignal: g(colPosition) ? `${g(colPosition)} at ${g(colCompany)}` : `LinkedIn connection at ${g(colCompany)}`,
+        urgencyIndicators: 'LinkedIn Connection',
+        painPoints: 'Imported from LinkedIn. No AI research run yet.',
+        researchedAt: today,
+        source: 'LinkedIn Import',
+        status: 'New', promotedLeadId: null, notes:'',
+        owner: importOwner, assignedTo: importOwner,
+      };
+    }).filter(Boolean);
   };
+
+  const processFile = file => {
+    if (!file) return;
+    setImporting(true); setImportMsg('');
+    const isXLSX = /\.xlsx$/i.test(file.name);
+    const isCSV  = /\.csv$/i.test(file.name);
+    const isJSON = /\.json$/i.test(file.name);
+
+    const finish = items => {
+      if (!items || !items.length) { setImportMsg('No records found — check the file format.'); setImporting(false); return; }
+      items = items.map(i => ({...i, owner:importOwner, assignedTo:importOwner}));
+      if (importTarget === 'contacts') onImportResearch(items);
+      else onImportERP(items);
+      setImportMsg(`Imported ${items.length} record${items.length!==1?'s':''} into ${importTarget==='contacts'?'Contacts Research':'ERP Research'}. Duplicates are skipped automatically.`);
+      setImporting(false);
+    };
+
+    if (isXLSX) {
+      const reader = new FileReader();
+      reader.onload = ev => { try { finish(parseXLSX(ev.target.result)); } catch(e) { setImportMsg('XLSX parse failed — make sure it is a valid LinkedIn export file.'); setImporting(false); } };
+      reader.readAsArrayBuffer(file);
+    } else if (isCSV) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          let items = parseCSV(ev.target.result);
+          if (!items || !items.length) { setImportMsg('CSV parse failed — could not find a Name/Company header row.'); setImporting(false); return; }
+          finish(items);
+        } catch(e) { setImportMsg('CSV parse failed — ' + e.message); setImporting(false); }
+      };
+      reader.readAsText(file);
+    } else if (isJSON) {
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const data = JSON.parse(ev.target.result);
+          const incoming = Array.isArray(data) ? data : (data.items||data.research||data.findings||[]);
+          if (!incoming.length) throw new Error('empty JSON array');
+          finish(incoming.map(i => ({...i, source:i.source||file.name, id:i.id||uid(), status:i.status||'New', promotedLeadId:null})));
+        } catch(e) { setImportMsg('JSON parse failed — expected an array of research items.'); setImporting(false); }
+      };
+      reader.readAsText(file);
+    } else {
+      setImportMsg('Unsupported file type. Use .xlsx, .csv, or .json.');
+      setImporting(false);
+    }
+  };
+
+  const handleImportFile = e => { processFile(e.target.files[0]); e.target.value=''; };
+  const handleDrop = e => { e.preventDefault(); e.stopPropagation(); setDragOver(false); processFile(e.dataTransfer.files[0]); };
+  const [dragOver, setDragOver] = useState(false);
 
   return (
     <div style={{flex:1,overflow:'auto',display:'flex',flexDirection:'column'}}>
