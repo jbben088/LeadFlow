@@ -2108,7 +2108,7 @@ function CompanyTargetsTab({settings, setSettings}) {
   </>;
 }
 
-function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP, onExportNow, onRunResearch, onRunContactsResearch, onRunCompanyResearch}) {
+function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP, onExportNow, onRunResearch, onRunContactsResearch, onRunCompanyResearch, token}) {
   const [tab, setTab]           = useState('team');
   const [newName, setNewName]   = useState('');
   const [editIdx, setEditIdx]   = useState(null);
