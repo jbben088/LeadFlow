@@ -1313,9 +1313,17 @@ function AnalyticsTab({items, teamMembers}) {
 }
 
 // ─── RESEARCH MODULE ──────────────────────────────────────────────────────────
-function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='Contacts Research Intelligence', sourceModuleTag='Contacts Research Intelligence', erpSystems=[]}) {
+function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='Contacts Research Intelligence', sourceModuleTag='Contacts Research Intelligence', erpSystems=[], token}) {
   const [moduleTab, setModuleTab]       = useState('prospects'); // 'prospects' | 'analytics'
   const [selected, setSelected]         = useState(null);
+  const [enriching, setEnriching]       = useState(false);
+  const [enrichMsg, setEnrichMsg]       = useState('');
+  const [showCoSearch, setShowCoSearch] = useState(false);
+  const [coQuery, setCoQuery]           = useState('');
+  const [coResults, setCoResults]       = useState([]);
+  const [coSearching, setCoSearching]   = useState(false);
+  const [coMsg, setCoMsg]               = useState('');
+  const [coAdded, setCoAdded]           = useState(new Set());
   const [search, setSearch]             = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterSector, setFilterSector] = useState('');
