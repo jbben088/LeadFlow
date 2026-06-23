@@ -2429,6 +2429,11 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
                 <div style={{fontWeight:600,fontSize:14,color:'var(--rh-navy)',marginBottom:4}}>{importing?'Importing…':'Drop file here or click to browse'}</div>
                 <div style={{fontSize:12,color:'var(--text-muted)'}}>Supports LinkedIn Sales Navigator <strong>.xlsx</strong>, LinkedIn Connections <strong>.csv</strong>, or research <strong>.json</strong></div>
               </div>
+              {token&&settings.apolloApiKey&&<label style={{display:'flex',alignItems:'center',gap:8,marginTop:10,cursor:'pointer',fontSize:13}}>
+                <input type="checkbox" checked={bulkEnrich} onChange={e=>setBulkEnrich(e.target.checked)} style={{accentColor:'var(--rh-teal)',width:15,height:15}}/>
+                <span><strong>Auto-enrich with Apollo</strong> — fill in emails, phones &amp; titles after import <span style={{color:'var(--text-muted)'}}>(slower — ~0.4s per contact)</span></span>
+              </label>}
+              {enrichProgress&&<div style={{marginTop:8,fontSize:12,color:'var(--rh-teal)',fontWeight:500}}>🔍 {enrichProgress}</div>}
               {importMsg&&<div style={{marginTop:10,padding:'10px 14px',borderRadius:'var(--radius)',background:importMsg.startsWith('Import failed')||importMsg.startsWith('No records')||importMsg.startsWith('Unsupported')||importMsg.startsWith('XLSX')||importMsg.startsWith('CSV')||importMsg.startsWith('JSON')?'#fff0f0':'#f0faf4',border:'1px solid',borderColor:importMsg.startsWith('Import failed')||importMsg.startsWith('No records')||importMsg.startsWith('Unsupported')||importMsg.startsWith('XLSX')||importMsg.startsWith('CSV')||importMsg.startsWith('JSON')?'var(--danger)':'#2e7d32',fontSize:13,color:importMsg.startsWith('Import failed')||importMsg.startsWith('No records')||importMsg.startsWith('Unsupported')||importMsg.startsWith('XLSX')||importMsg.startsWith('CSV')||importMsg.startsWith('JSON')?'var(--danger)':'#1a5c47'}}>{importMsg}</div>}
             </div>
             <div style={{background:'var(--rh-teal-light)',borderLeft:'3px solid var(--rh-teal)',borderRadius:'var(--radius)',padding:'10px 14px',fontSize:12,color:'#1a5c47',lineHeight:1.7}}>
