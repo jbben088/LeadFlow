@@ -3325,10 +3325,10 @@ function App() {
       {activeTab==='dashboard'&&<DashboardModule leads={leads} teamMembers={teamMembers} token={token} currentUser={currentUser}/>}
 
       {/* CONTACTS RESEARCH MODULE */}
-      {activeTab==='research'&&<ResearchModule items={research} setItems={setResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Contacts Research Intelligence" sourceModuleTag="Contacts Research Intelligence"/>}
+      {activeTab==='research'&&<ResearchModule items={research} setItems={setResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Contacts Research Intelligence" sourceModuleTag="Contacts Research Intelligence" token={token}/>}
 
       {/* ERP RESEARCH MODULE */}
-      {activeTab==='erp-research'&&<ResearchModule items={erpResearch} setItems={setErpResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Business/Technology Solutions Intelligence" sourceModuleTag="Business/Technology Solutions Intelligence" erpSystems={settings.erpSystems||DEFAULT_SETTINGS.erpSystems}/>}
+      {activeTab==='erp-research'&&<ResearchModule items={erpResearch} setItems={setErpResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Business/Technology Solutions Intelligence" sourceModuleTag="Business/Technology Solutions Intelligence" erpSystems={settings.erpSystems||DEFAULT_SETTINGS.erpSystems} token={token}/>}
 
       {/* COMPANY RESEARCH MODULE */}
       {activeTab==='company-research'&&<ResearchModule items={companyResearch} setItems={setCompanyResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Company Research Intelligence" sourceModuleTag="Company Research Intelligence" erpSystems={settings.erpSystems||DEFAULT_SETTINGS.erpSystems}/>}
