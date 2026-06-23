@@ -1038,8 +1038,23 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token}) {
             <button className="btn btn-ghost btn-sm" onClick={()=>setShowEditModal(true)}>✏️ Edit</button>
             <button className="btn btn-ghost btn-sm" onClick={()=>setShowScript(true)} title="Generate outreach scripts">📧 Scripts</button>
             {nextStage&&<button className="btn btn-ghost btn-sm" style={{color:'var(--success)',borderColor:'var(--success)'}} onClick={()=>onAdvanceStage(lead,nextStage)}>→ {nextStage}</button>}
+            {token&&<button className="btn btn-ghost btn-sm" style={{color:'var(--rh-teal)'}} disabled={enrichingLead} onClick={async()=>{
+              setEnrichingLead(true); setEnrichLeadMsg('');
+              const r = await apiFetch('/api/apollo/enrich-person','POST',{name:lead.name,company:lead.org,linkedInUrl:lead.linkedIn},token);
+              setEnrichingLead(false);
+              if(r.ok&&r.person){
+                const p=r.person;
+                const updates={};
+                if(p.email&&!lead.email) updates.email=p.email;
+                if(p.phone&&!lead.phone) updates.phone=p.phone;
+                if(p.linkedInUrl&&!lead.linkedIn) updates.linkedIn=p.linkedInUrl;
+                onUpdate(lead.id,updates);
+                setEnrichLeadMsg(`Apollo found: ${[p.email,p.phone].filter(Boolean).join(' · ')||'profile matched'}`);
+              } else { setEnrichLeadMsg(r.error||'No Apollo match found.'); }
+            }}>{enrichingLead?'Searching…':'🔍 Enrich'}</button>}
             <button className="btn btn-ghost btn-sm" style={{color:'var(--danger)',borderColor:'var(--danger)'}} onClick={()=>onDelete(lead.id)}>🗑 Delete</button>
           </div>
+          {enrichLeadMsg&&<div style={{fontSize:11,padding:'4px 0 8px',color:enrichLeadMsg.startsWith('No')||enrichLeadMsg.startsWith('Apollo')?'var(--text-muted)':'var(--success)',fontWeight:500}}>{enrichLeadMsg}</div>}
           <div className="panel-tabs">
             {['info','notes','activities'].map(t=>(
               <div key={t} className={`panel-tab${tab===t?' active':''}`} onClick={()=>setTab(t)}>
