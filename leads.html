@@ -2199,6 +2199,8 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
   // File import handler — supports JSON, CSV, and XLSX (including LinkedIn Sales Navigator)
   const [importMsg, setImportMsg] = useState('');
   const [importing, setImporting] = useState(false);
+  const [bulkEnrich, setBulkEnrich] = useState(false);
+  const [enrichProgress, setEnrichProgress] = useState('');
 
   const parseXLSX = arrayBuffer => {
     const wb = XLSX.read(arrayBuffer, {type:'array'});
