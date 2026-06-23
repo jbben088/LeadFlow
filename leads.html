@@ -1434,8 +1434,54 @@ function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='C
         <div className="spacer"/>
         <input ref={importRef} type="file" accept=".json" style={{display:'none'}} onChange={handleImportJson}/>
         <button className="btn btn-ghost btn-sm" onClick={()=>importRef.current.click()} title="Load research.json from nightly Claude research session">⬆ Import Research</button>
+        {token&&<button className="btn btn-ghost btn-sm" style={{color:'var(--rh-teal)'}} onClick={()=>{setShowCoSearch(true);setCoQuery('');setCoResults([]);setCoMsg('');setCoAdded(new Set());}}>🏢 Search Company</button>}
         <button className="btn btn-ghost btn-sm" style={{opacity:.45,cursor:'not-allowed'}} title="Automated nightly research — coming soon">🔬 Run Research</button>
       </div>
+
+      {/* ── Company people search modal ── */}
+      {showCoSearch&&<div className="modal-backdrop" onClick={()=>setShowCoSearch(false)}>
+        <div className="modal" style={{maxWidth:560,width:'92%'}} onClick={e=>e.stopPropagation()}>
+          <div className="modal-header"><span style={{fontWeight:700,fontSize:16}}>🏢 Search Company — Find Decision Makers</span><button className="modal-close" onClick={()=>setShowCoSearch(false)}>×</button></div>
+          <div style={{padding:'16px 20px',display:'flex',flexDirection:'column',gap:12}}>
+            <div style={{display:'flex',gap:8}}>
+              <input style={{flex:1,padding:'8px 12px',border:'1.5px solid var(--border)',borderRadius:'var(--radius)',fontSize:13}} placeholder="Company name…" value={coQuery} onChange={e=>setCoQuery(e.target.value)} onKeyDown={e=>e.key==='Enter'&&coQuery.trim()&&!coSearching&&(async()=>{
+                setCoSearching(true);setCoMsg('');setCoResults([]);
+                const r=await apiFetch('/api/apollo/people-search','POST',{company:coQuery.trim()},token);
+                setCoSearching(false);
+                if(r.ok&&r.people&&r.people.length){setCoResults(r.people);}
+                else setCoMsg(r.error||'No decision-makers found for that company.');
+              })()}/>
+              <button className="btn btn-primary" disabled={!coQuery.trim()||coSearching} onClick={async()=>{
+                setCoSearching(true);setCoMsg('');setCoResults([]);
+                const r=await apiFetch('/api/apollo/people-search','POST',{company:coQuery.trim()},token);
+                setCoSearching(false);
+                if(r.ok&&r.people&&r.people.length){setCoResults(r.people);}
+                else setCoMsg(r.error||'No decision-makers found for that company.');
+              }}>{coSearching?'Searching…':'Search'}</button>
+            </div>
+            {coMsg&&<div style={{fontSize:13,color:'var(--text-muted)',fontStyle:'italic'}}>{coMsg}</div>}
+            {coResults.length>0&&<div style={{display:'flex',flexDirection:'column',gap:8,maxHeight:340,overflowY:'auto'}}>
+              {coResults.map((p,i)=>{
+                const added=coAdded.has(i);
+                return <div key={i} style={{border:'1px solid var(--border)',borderRadius:8,padding:'10px 14px',display:'flex',alignItems:'center',gap:10,background:added?'#f0faf4':'var(--bg)'}}>
+                  <div style={{flex:1}}>
+                    <div style={{fontWeight:600,fontSize:13,color:'var(--rh-navy)'}}>{p.contactName}</div>
+                    <div style={{fontSize:12,color:'var(--text-muted)'}}>{p.title}{p.company&&p.company!==coQuery?' · '+p.company:''}</div>
+                    {(p.email||p.phone)&&<div style={{fontSize:11,color:'var(--rh-teal)',marginTop:2}}>{[p.email,p.phone].filter(Boolean).join(' · ')}</div>}
+                  </div>
+                  <button className="btn btn-ghost btn-sm" disabled={added} style={{flexShrink:0,color:added?'var(--success)':undefined}} onClick={()=>{
+                    const today=new Date().toISOString().slice(0,10);
+                    const contact={id:uid(),contactName:p.contactName,company:p.company||coQuery,title:p.title||'',email:p.email||'',phone:p.phone||'',linkedInUrl:p.linkedInUrl||'',location:p.location||'',sector:'Commercial',industry:'Unknown',geography:'US',currentPlatform:'Unknown',recommendedServiceLine:'Business Transformation',opportunityScore:6,signals:['Apollo Search Result',p.title?`Title: ${p.title}`:''].filter(Boolean),primarySignal:p.title?`${p.title} at ${p.company||coQuery}`:'Decision Maker',urgencyIndicators:'Apollo Search Result',painPoints:'Found via Apollo company search. No AI research run yet.',researchedAt:today,source:'Apollo Company Search',status:'New',promotedLeadId:null,notes:'',owner:'',assignedTo:'',apolloEnriched:true};
+                    setItems(prev=>[contact,...prev]);
+                    setCoAdded(prev=>new Set([...prev,i]));
+                  }}>{added?'✓ Added':'+ Add'}</button>
+                </div>;
+              })}
+            </div>}
+            {coResults.length>0&&<div style={{fontSize:11,color:'var(--text-muted)'}}>Found {coResults.length} decision-maker{coResults.length!==1?'s':''} · Added contacts appear in Contacts Research</div>}
+          </div>
+        </div>
+      </div>}
       {/* ── Toolbar row 2: filters ── */}
       <div style={{display:'flex',alignItems:'center',gap:6,padding:'6px 16px',background:'var(--surface)',borderBottom:'1px solid var(--border)',flexWrap:'wrap',flexShrink:0}}>
         <select className="select-sm" value={filterStatus}   onChange={e=>setFilterStatus(e.target.value)}><option value="">All Statuses</option>{RESEARCH_STATUSES.map(s=><option key={s}>{s}</option>)}</select>
