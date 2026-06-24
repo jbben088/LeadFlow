@@ -2547,6 +2547,10 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
               Three jobs run automatically every night — ERP at 2:00 AM, Contacts at 2:30 AM, Company Research at 3:00 AM. ERP and Contacts scan broadly for new opportunities; Company Research does a focused deep-dive on your specific targets from the Companies/Names tab. All three enrich results with real contact data from Apollo.io and skip duplicates automatically.<br/><br/>
               <strong>Apollo.io key required</strong> for verified emails, phone numbers, and LinkedIn URLs. Without it, Claude estimates the likely decision maker title — you still get company and signal data.
             </div>
+            <div style={{display:'flex',alignItems:'center',gap:12,paddingTop:4}}>
+              <button className="btn btn-primary" onClick={()=>flashSaved()}>💾 Save API Keys</button>
+              {settingsSaved&&<span style={{fontSize:13,color:'var(--success)',fontWeight:600}}>{settingsSaved}</span>}
+            </div>
           </div>
         </>}
 
