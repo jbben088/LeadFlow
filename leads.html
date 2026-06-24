@@ -2615,8 +2615,12 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
             <div className="form-group">
               <label>SSO BASE URL</label>
               <input style={{maxWidth:520}} placeholder="http://localhost:3031" value={settings.ssoBaseUrl||''} onChange={e=>setSettings(s=>({...s,ssoBaseUrl:e.target.value.trim()}))}/>
-              <div style={{fontSize:11,color:'var(--text-muted)',marginTop:4}}>Leave blank for local access (<code>http://localhost:3031</code>). If using a Cloudflare tunnel or other public URL for remote access, paste that URL here so OAuth redirects work correctly — e.g. <code>https://your-tunnel.trycloudflare.com</code>. Remember to also add this URL as an authorized redirect URI in your Google/Microsoft app registration.</div>
+              <div style={{fontSize:11,color:'var(--text-muted)',marginTop:4}}>Leave blank for local access (<code>http://localhost:3031</code>). If using an ngrok tunnel or other public URL for remote access, paste that URL here so OAuth redirects work correctly — e.g. <code>https://villain-snowbound-busybody.ngrok-free.dev</code>. Remember to also add this URL as an authorized redirect URI in your Google/Microsoft app registration.</div>
             </div>
+          </div>
+          <div style={{display:'flex',alignItems:'center',gap:12,marginTop:4}}>
+            <button className="btn btn-primary" onClick={()=>flashSaved('✓ SSO settings saved')}>💾 Save SSO Settings</button>
+            {settingsSaved&&<span style={{fontSize:13,color:'var(--success)',fontWeight:600}}>{settingsSaved}</span>}
           </div>
         </>}
 
