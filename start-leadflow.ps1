@@ -1,11 +1,12 @@
 # LeadFlow Startup Script
-# Starts the Node server on port 3031 and a Cloudflare tunnel for remote access.
-# Usage: Right-click > "Run with PowerShell"  OR  powershell -File start-leadflow.ps1
+# Starts the Node server on port 3031 and an ngrok tunnel for remote access.
+# Usage: Double-click start-leadflow.bat  OR  powershell -File start-leadflow.ps1
 
-$ProjectDir = $PSScriptRoot
+$ProjectDir  = $PSScriptRoot
 $ServerScript = Join-Path $ProjectDir "server.js"
-$NodeExe = (Get-Command node -ErrorAction SilentlyContinue)?.Source
-$CloudflaredExe = (Get-Command cloudflared -ErrorAction SilentlyContinue)?.Source
+$NodeExe     = (Get-Command node      -ErrorAction SilentlyContinue)?.Source
+$NgrokExe    = (Get-Command ngrok     -ErrorAction SilentlyContinue)?.Source
+$NgrokDomain = "villain-snowbound-busybody.ngrok-free.dev"
 
 if (-not $NodeExe) {
     Write-Host "ERROR: node.exe not found. Install Node.js and try again." -ForegroundColor Red
@@ -32,11 +33,11 @@ if ($nodeProc.HasExited) {
 
 Write-Host "  LeadFlow running at http://localhost:3031  (PID $($nodeProc.Id))" -ForegroundColor Green
 
-# ── Start Cloudflare Tunnel ────────────────────────────────────────────────────
-if (-not $CloudflaredExe) {
+# ── Start ngrok tunnel ─────────────────────────────────────────────────────────
+if (-not $NgrokExe) {
     Write-Host ""
-    Write-Host "WARNING: cloudflared not found. Skipping tunnel." -ForegroundColor Yellow
-    Write-Host "  Install with:  winget install --id Cloudflare.cloudflared" -ForegroundColor Yellow
+    Write-Host "WARNING: ngrok not found. Skipping tunnel." -ForegroundColor Yellow
+    Write-Host "  Install with:  winget install --id Ngrok.Ngrok" -ForegroundColor Yellow
     Write-Host ""
     Write-Host "LeadFlow is running locally only. Press Ctrl+C to stop." -ForegroundColor Green
     Wait-Process -Id $nodeProc.Id
@@ -44,34 +45,36 @@ if (-not $CloudflaredExe) {
 }
 
 Write-Host ""
-Write-Host "Starting Cloudflare tunnel to http://localhost:3031..." -ForegroundColor Cyan
-Write-Host "  (The public URL will appear below in ~5 seconds)" -ForegroundColor DarkGray
+Write-Host "Starting ngrok tunnel..." -ForegroundColor Cyan
 Write-Host ""
 
-# Quick tunnel — no config required; generates a *.trycloudflare.com URL
-# To use a named tunnel instead, replace the line below with:
-#   cloudflared tunnel run <your-tunnel-name>
-$cfProc = Start-Process -FilePath $CloudflaredExe `
-    -ArgumentList "tunnel", "--url", "http://localhost:3031" `
+$ngrokProc = Start-Process -FilePath $NgrokExe `
+    -ArgumentList "http", "--domain=$NgrokDomain", "3031" `
     -PassThru `
     -NoNewWindow
 
-Write-Host "  Cloudflare tunnel running  (PID $($cfProc.Id))" -ForegroundColor Green
+Start-Sleep -Seconds 3
+
 Write-Host ""
-Write-Host "─────────────────────────────────────────────────────" -ForegroundColor DarkGray
-Write-Host "  Share the trycloudflare.com URL above with colleagues." -ForegroundColor White
+Write-Host "─────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
+Write-Host "  Local:   http://localhost:3031" -ForegroundColor Green
+Write-Host "  Remote:  https://$NgrokDomain" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "  Share this with colleagues:" -ForegroundColor White
+Write-Host "  https://$NgrokDomain" -ForegroundColor Cyan
+Write-Host ""
 Write-Host "  Press Ctrl+C to stop both server and tunnel." -ForegroundColor DarkGray
-Write-Host "─────────────────────────────────────────────────────" -ForegroundColor DarkGray
+Write-Host "─────────────────────────────────────────────────────────────" -ForegroundColor DarkGray
 Write-Host ""
 
-# Wait for either process to exit; stop the other when one stops
+# Keep running until either process exits, then stop both
 try {
-    while (-not $nodeProc.HasExited -and -not $cfProc.HasExited) {
+    while (-not $nodeProc.HasExited -and -not $ngrokProc.HasExited) {
         Start-Sleep -Seconds 2
     }
 } finally {
     Write-Host "Shutting down..." -ForegroundColor Yellow
-    if (-not $nodeProc.HasExited) { Stop-Process -Id $nodeProc.Id -ErrorAction SilentlyContinue }
-    if (-not $cfProc.HasExited)   { Stop-Process -Id $cfProc.Id   -ErrorAction SilentlyContinue }
+    if (-not $nodeProc.HasExited)  { Stop-Process -Id $nodeProc.Id  -ErrorAction SilentlyContinue }
+    if (-not $ngrokProc.HasExited) { Stop-Process -Id $ngrokProc.Id -ErrorAction SilentlyContinue }
     Write-Host "Done." -ForegroundColor Green
 }
