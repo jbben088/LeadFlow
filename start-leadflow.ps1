@@ -4,8 +4,8 @@
 
 $ProjectDir  = $PSScriptRoot
 $ServerScript = Join-Path $ProjectDir "server.js"
-$NodeExe     = (Get-Command node      -ErrorAction SilentlyContinue)?.Source
-$NgrokExe    = (Get-Command ngrok     -ErrorAction SilentlyContinue)?.Source
+$_nodeCmd  = Get-Command node  -ErrorAction SilentlyContinue; $NodeExe  = if ($_nodeCmd)  { $_nodeCmd.Source  } else { $null }
+$_ngrokCmd = Get-Command ngrok -ErrorAction SilentlyContinue; $NgrokExe = if ($_ngrokCmd) { $_ngrokCmd.Source } else { $null }
 $NgrokDomain = "villain-snowbound-busybody.ngrok-free.dev"
 
 if (-not $NodeExe) {
