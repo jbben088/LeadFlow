@@ -363,6 +363,7 @@ function LoginScreen({onLogin, setupRequired}) {
   const [loading, setLoading]   = useState(false);
   const [ssoConfig, setSsoConfig] = useState(null);
   const [showPwdForm, setShowPwdForm] = useState(false);
+  const [showForgotMsg, setShowForgotMsg] = React.useState(false);
 
   React.useEffect(() => {
     apiFetch('/api/sso-config','GET',null,null).then(r => setSsoConfig(r)).catch(() => setSsoConfig({googleEnabled:false,microsoftEnabled:false}));
