@@ -437,6 +437,20 @@ function LoginScreen({onLogin, setupRequired}) {
             <button className="sign-in-btn" disabled={loading||!username.trim()||!password} onClick={submit}>
               {loading ? 'Signing in…' : setupRequired ? 'Create Account & Sign In' : 'Sign In'}
             </button>
+            {!setupRequired && (
+              <div style={{textAlign:'center',marginTop:10}}>
+                <span onClick={()=>setShowForgotMsg(s=>!s)} style={{color:'var(--text-muted)',fontSize:13,cursor:'pointer',textDecoration:'none'}}
+                  onMouseOver={e=>e.currentTarget.style.textDecoration='underline'}
+                  onMouseOut={e=>e.currentTarget.style.textDecoration='none'}>
+                  Forgot password?
+                </span>
+                {showForgotMsg && (
+                  <div style={{marginTop:8,background:'rgba(0,166,133,0.08)',borderLeft:'3px solid var(--rh-teal)',borderRadius:6,padding:'10px 14px',textAlign:'left',color:'var(--rh-teal)',fontSize:12}}>
+                    Contact your LeadFlow admin (Blair Bass) to reset your password. Admins can reset any user's password from the Account panel after logging in.
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </div>
