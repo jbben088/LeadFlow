@@ -3194,7 +3194,9 @@ function App() {
   useEffect(()=>{
     if(!token||!dataReady) return;
     clearTimeout(saveSettTimer.current);
-    saveSettTimer.current=setTimeout(()=>{ apiFetch('/api/settings','POST',{settings},token); },800);
+    saveSettTimer.current=setTimeout(()=>{
+      apiFetch('/api/settings','POST',{settings},token).then(()=>{ setSavedMsg(true); setTimeout(()=>setSavedMsg(false),1500); });
+    },800);
   },[settings,token,dataReady]);
 
   // ── Save bids (debounced 800ms) ──
