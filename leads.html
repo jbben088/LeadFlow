@@ -2110,6 +2110,8 @@ function CompanyTargetsTab({settings, setSettings}) {
 
 function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP, onExportNow, onRunResearch, onRunContactsResearch, onRunCompanyResearch, token}) {
   const [tab, setTab]           = useState('team');
+  const [settingsSaved, setSettingsSaved] = useState('');
+  const flashSaved = (msg) => { setSettingsSaved(msg||'✓ Settings saved'); setTimeout(()=>setSettingsSaved(''),2500); };
   const [newName, setNewName]   = useState('');
   const [editIdx, setEditIdx]   = useState(null);
   const [editVal, setEditVal]   = useState('');
