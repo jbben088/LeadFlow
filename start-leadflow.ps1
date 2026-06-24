@@ -18,7 +18,7 @@ if (-not $NodeExe) {
 Write-Host ""
 Write-Host "Starting LeadFlow server..." -ForegroundColor Cyan
 $nodeProc = Start-Process -FilePath $NodeExe `
-    -ArgumentList $ServerScript `
+    -ArgumentList "`"$ServerScript`"" `
     -WorkingDirectory $ProjectDir `
     -PassThru `
     -NoNewWindow
