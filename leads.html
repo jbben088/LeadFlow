@@ -2651,6 +2651,10 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
               Every Wednesday at 3:00 PM, LeadFlow generates a Pipedrive-format CSV containing only leads that are new or were edited since the last export. The file is automatically emailed to the recipients above via Microsoft Outlook (Outlook must be installed and signed in on this machine).<br/><br/>
               <strong>Importing into Pipedrive:</strong> In Pipedrive, go to <em>Leads → Import → From file</em> and upload the CSV. The format maps to Pipedrive's Leads module fields automatically.
             </div>
+            <div style={{display:'flex',alignItems:'center',gap:12,paddingTop:4}}>
+              <button className="btn btn-primary" onClick={()=>flashSaved('✓ Export settings saved')}>💾 Save Export Settings</button>
+              {settingsSaved&&<span style={{fontSize:13,color:'var(--success)',fontWeight:600}}>{settingsSaved}</span>}
+            </div>
           </div>
         </>}
 
