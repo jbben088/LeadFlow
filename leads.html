@@ -898,6 +898,7 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
         <div className="modal-header"><h2>👥 Account & Users</h2><button className="modal-close" onClick={onClose}>×</button></div>
         <div style={{display:'flex',borderBottom:'1px solid var(--border)'}}>
           {currentUser.role==='admin'&&<div className={`panel-tab${tab==='users'?' active':''}`} onClick={()=>setTab('users')}>Users</div>}
+          <div className={`panel-tab${tab==='signature'?' active':''}`} onClick={()=>setTab('signature')}>My Signature</div>
           <div className={`panel-tab${tab==='password'?' active':''}`} onClick={()=>setTab('password')}>Change Password</div>
         </div>
         <div className="modal-body">
