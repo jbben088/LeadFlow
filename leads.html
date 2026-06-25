@@ -1410,6 +1410,7 @@ function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='C
 
   const visible = useMemo(()=>{
     let out = items;
+    if(!filterStatus) out = out.filter(i => i.status !== 'Promoted');
     if(search.trim()){const q=search.toLowerCase();out=out.filter(i=>(i.contactName||'').toLowerCase().includes(q)||(i.company||'').toLowerCase().includes(q)||(i.title||'').toLowerCase().includes(q)||(i.painPoints||'').toLowerCase().includes(q));}
     if(filterStatus)   out=out.filter(i=>i.status===filterStatus);
     if(filterSector)   out=out.filter(i=>i.sector===filterSector);
