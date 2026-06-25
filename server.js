@@ -642,6 +642,63 @@ R('GET', '/api/usage', (req, res) => {
   jsonRes(res, 200, {ok:true, monthly:{cost:mo.cost, calls:mo.calls, inputTokens:mo.inp, outputTokens:mo.out}, ytd:{cost:ytd.cost}, limit, remaining: limit>0 ? Math.max(0,limit-mo.cost) : null});
 });
 
+// ── SAM.gov Opportunities API ──────────────────────────────────────────────────
+function fetchSamGovBids(apiKey, keywords, today) {
+  return new Promise((resolve) => {
+    const fromDate = new Date(Date.now() - 90*24*60*60*1000);
+    const pFrom = `${String(fromDate.getMonth()+1).padStart(2,'0')}/${String(fromDate.getDate()).padStart(2,'0')}/${fromDate.getFullYear()}`;
+    const [y,m,d] = today.split('-');
+    const pTo   = `${m}/${d}/${y}`;
+    const qs = new URLSearchParams({
+      api_key: apiKey,
+      postedFrom: pFrom,
+      postedTo: pTo,
+      ptype: 'o,k,s',
+      limit: '50',
+      offset: '0',
+      q: keywords,
+    });
+    const opts = {
+      hostname: 'api.sam.gov',
+      path: `/opportunities/v2/search?${qs}`,
+      method: 'GET',
+      headers: { 'Accept': 'application/json' },
+    };
+    const req = https.request(opts, res => {
+      let data = '';
+      res.on('data', c => data += c);
+      res.on('end', () => {
+        try {
+          const parsed = JSON.parse(data);
+          const opps = parsed.opportunitiesData || [];
+          const results = opps.map(opp => {
+            const poc = (opp.pointOfContact||[]).find(p=>p.type==='primary') || (opp.pointOfContact||[])[0] || {};
+            return {
+              bidName: opp.title || '',
+              bidNumber: opp.solicitationNumber || null,
+              organization: opp.fullParentPathName || opp.organizationHierarchy?.[0]?.name || '',
+              description: (opp.description||'').slice(0,400),
+              dueDate: opp.responseDeadLine ? opp.responseDeadLine.slice(0,10) : null,
+              url: opp.uiLink || `https://sam.gov/opp/${opp.noticeId}/view`,
+              registrationUrl: null,
+              contactAuthority: poc.fullName || null,
+              contactEmail: poc.email || null,
+              contactPhone: poc.phone || null,
+              estimatedValue: null,
+              source: 'SAM.gov',
+              confidence: 'high',
+              status: 'New',
+            };
+          });
+          resolve(results);
+        } catch(e) { resolve([]); }
+      });
+    });
+    req.on('error', () => resolve([]));
+    req.end();
+  });
+}
+
 // Fetch Google News RSS for a query; returns array of {title, desc} or []
 function fetchNewsRSS(query) {
   return new Promise(resolve => {
