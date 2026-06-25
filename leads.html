@@ -2974,6 +2974,7 @@ function BidsRFQModule({token, bids, setBids, settings}) {
                     {bid.contactAuthority&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Contact: </span><span>{bid.contactAuthority}</span></div>}
                     {bid.contactEmail&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Email: </span><a href={'mailto:'+bid.contactEmail} style={{color:'var(--rh-teal)'}}>{bid.contactEmail}</a></div>}
                     {bid.contactPhone&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Phone: </span><span>{bid.contactPhone}</span></div>}
+                    {bid.researchNotes&&<div style={{gridColumn:'1/-1'}}><span style={{color:'var(--text-muted)',fontWeight:600}}>Notes: </span><span>{bid.researchNotes}</span></div>}
                   </div>
                   {editingBid===bid.id&&(
                     <div style={{background:'var(--bg)',border:'1px solid var(--border)',borderRadius:8,padding:'14px 16px',marginBottom:12}}>
