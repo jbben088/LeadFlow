@@ -2944,11 +2944,45 @@ function BidsRFQModule({token, bids, setBids, settings}) {
                   <p style={{fontSize:13,color:'var(--text)',lineHeight:1.6,margin:'0 0 12px'}}>{bid.description}</p>
                   <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(200px,1fr))',gap:'6px 20px',fontSize:12,marginBottom:10}}>
                     {bid.dueDate&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Due: </span><span>{bid.dueDate}</span></div>}
-                    {bid.contactAuthority&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Contact: </span>{bid.contactAuthority}</div>}
-                    {bid.contactEmail&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Email: </span>{bid.contactEmail}</div>}
+                    {bid.contactAuthority&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Contact: </span><span>{bid.contactAuthority}</span></div>}
+                    {bid.contactEmail&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Email: </span><a href={'mailto:'+bid.contactEmail} style={{color:'var(--rh-teal)'}}>{bid.contactEmail}</a></div>}
+                    {bid.contactPhone&&<div><span style={{color:'var(--text-muted)',fontWeight:600}}>Phone: </span><span>{bid.contactPhone}</span></div>}
                   </div>
-                  <div style={{display:'flex',gap:10,alignItems:'center'}}>
+                  {editingBid===bid.id&&(
+                    <div style={{background:'var(--bg)',border:'1px solid var(--border)',borderRadius:8,padding:'14px 16px',marginBottom:12}}>
+                      <div style={{fontSize:12,fontWeight:700,color:'var(--rh-navy)',marginBottom:10}}>Edit Bid Details</div>
+                      <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:'8px 16px'}}>
+                        <div className="form-group" style={{margin:0}}>
+                          <label style={{fontSize:11}}>REGISTRATION URL</label>
+                          <input placeholder="https://sam.gov/opp/..." value={editDraft.registrationUrl} onChange={e=>setEditDraft(d=>({...d,registrationUrl:e.target.value}))} style={{fontSize:12}}/>
+                        </div>
+                        <div className="form-group" style={{margin:0}}>
+                          <label style={{fontSize:11}}>INFO / BID PAGE URL</label>
+                          <input placeholder="https://..." value={editDraft.url} onChange={e=>setEditDraft(d=>({...d,url:e.target.value}))} style={{fontSize:12}}/>
+                        </div>
+                        <div className="form-group" style={{margin:0}}>
+                          <label style={{fontSize:11}}>CONTACT NAME / AUTHORITY</label>
+                          <input placeholder="Contracting Officer name..." value={editDraft.contactAuthority} onChange={e=>setEditDraft(d=>({...d,contactAuthority:e.target.value}))} style={{fontSize:12}}/>
+                        </div>
+                        <div className="form-group" style={{margin:0}}>
+                          <label style={{fontSize:11}}>CONTACT EMAIL</label>
+                          <input placeholder="officer@agency.gov" value={editDraft.contactEmail} onChange={e=>setEditDraft(d=>({...d,contactEmail:e.target.value}))} style={{fontSize:12}}/>
+                        </div>
+                        <div className="form-group" style={{margin:0}}>
+                          <label style={{fontSize:11}}>CONTACT PHONE</label>
+                          <input placeholder="(555) 000-0000" value={editDraft.contactPhone} onChange={e=>setEditDraft(d=>({...d,contactPhone:e.target.value}))} style={{fontSize:12}}/>
+                        </div>
+                      </div>
+                      <div style={{display:'flex',gap:8,marginTop:10}}>
+                        <button className="btn btn-primary btn-sm" onClick={()=>saveEdit(bid)}>💾 Save</button>
+                        <button className="btn btn-ghost btn-sm" onClick={()=>setEditingBid(null)}>Cancel</button>
+                      </div>
+                    </div>
+                  )}
+                  <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
+                    {bid.registrationUrl&&!bid.dismissed&&<a href={bid.registrationUrl} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm" style={{textDecoration:'none'}}>Register</a>}
                     {bid.url&&!bid.dismissed&&<a href={bid.url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{textDecoration:'none'}}>View Bid</a>}
+                    {!bid.dismissed&&<button className="btn btn-ghost btn-sm" onClick={()=>editingBid===bid.id?setEditingBid(null):openEdit(bid)} style={{fontSize:12}}>✏️ {editingBid===bid.id?'Close':'Add / Edit Details'}</button>}
                     {bid.dismissed
                       ? <span style={{fontSize:12,color:'var(--text-muted)',fontStyle:'italic'}}>Ignored</span>
                       : <button className="btn btn-ghost btn-sm" onClick={()=>dismissBid(bid)} style={{color:'var(--text-muted)',fontSize:12}}>Ignore</button>
