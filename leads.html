@@ -708,7 +708,7 @@ function HelpModal({onClose}) {
           </>}
 
           {/* ── DASHBOARD ── */}
-          {tab==='dashboard'&&<>
+          {!showSearch&&tab==='dashboard'&&<>
             <H>Dashboard — Your Performance Scoreboard</H>
             <P>The Dashboard is the first thing you see when you log in. Think of it as a scoreboard that answers the question: <em>"How are we actually doing right now?"</em> — without having to dig through every lead manually.</P>
             <P>When Blair (admin) logs in, the Dashboard opens to the <strong>Overall</strong> view showing the full team. When David or any other team member logs in, it opens directly to their own personal tab so they see their own numbers immediately. You can switch between any view by clicking the name tabs at the top of the Dashboard.</P>
