@@ -946,7 +946,7 @@ function HelpModal({onClose}) {
             <P>Backups are stored at <strong>/opt/leadflow/backups/</strong> on the AWS server. To restore from a backup, contact Blair — the database file can be replaced and the service restarted in minutes.</P>
             <Info><strong>Passwords are secure.</strong> User passwords are never stored as plain text — they're run through a one-way encryption process (SHA-256 with a random salt) before being saved. Even if someone accessed the database file directly, they could not read anyone's password. Sessions stay active for 30 days and survive server restarts, so you won't be logged out just because the server was restarted.</Info>
           </>}
-
+        )}
         </div>
         <div className="modal-footer"><button className="btn btn-ghost" onClick={onClose}>Close</button></div>
       </div>
