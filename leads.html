@@ -669,13 +669,11 @@ function HelpModal({onClose}) {
           <div style={{position:'relative'}}>
             <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:'var(--text-muted)',fontSize:13,pointerEvents:'none'}}>🔍</span>
             <input
-              style={{width:'100%',padding:'7px 32px 7px 32px',border:'1px solid var(--border)',borderRadius:'var(--radius)',fontSize:13,background:'#fff',outline:'none',boxSizing:'border-box',transition:'border-color .2s'}}
+              style={{width:'100%',padding:'7px 32px 7px 32px',border:'1px solid var(--border)',borderRadius:'var(--radius)',fontSize:13,background:'#fff',outline:'none',boxSizing:'border-box'}}
               placeholder="Search help… try 'signature', 'backup', 'tailscale', 'export', 'promote'"
               value={search}
               onChange={e=>setSearch(e.target.value)}
               autoComplete="off"
-              onFocus={e=>e.target.style.borderColor='var(--primary)'}
-              onBlur={e=>e.target.style.borderColor='var(--border)'}
             />
             {search&&<button onClick={()=>setSearch('')} style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',border:'none',background:'none',cursor:'pointer',color:'var(--text-muted)',fontSize:18,lineHeight:1,padding:'0 2px'}}>×</button>}
           </div>
