@@ -3609,7 +3609,7 @@ function App() {
                       const ov=isOverdue(lead.followUpDate),td=isDueToday(lead.followUpDate);
                       return (
                         <tr key={lead.id} className={`lead-row${selected?.id===lead.id?' selected':''}`} onClick={()=>setSelected(selected?.id===lead.id?null:lead)}>
-                          <td onClick={e=>{e.stopPropagation();toggleCheck(lead.id);}}><input type="checkbox" className="cb" checked={checkedIds.has(lead.id)} onChange={()=>toggleCheck(lead.id)}/></td>
+                          <td onClick={e=>{e.stopPropagation();toggleCheck(lead.id);}}><input type="checkbox" className="cb" checked={checkedIds.has(lead.id)} onChange={()=>{}} onClick={e=>{e.stopPropagation();toggleCheck(lead.id);}}/></td>
                           <td><div className="lead-name">{lead.name}</div>{lead.org&&<div className="lead-org">{lead.org}</div>}</td>
                           <td><StageBadge stage={lead.stage}/></td>
                           <td>{lead.followUpDate?<span className={`fu-date-cell${ov?' fu-overdue':td?' fu-today':''}`}>{ov&&'⚠ '}{fmtDate(lead.followUpDate)}</span>:<span style={{color:'var(--text-muted)',fontSize:12}}>—</span>}</td>
