@@ -1354,10 +1354,39 @@ LINKEDIN & SOCIAL SIGNALS:
 
 Companies already in our contacts pipeline (skip people from these): ${existingList}
 
-SCORING RULES — be strict:
-- 8–10 (Hot): ONLY if there is specific, concrete evidence of an active initiative or pain — e.g. the person just joined a new company and their mandate is known, an exec publicly described a technology challenge, the company has an open ERP/transformation role confirming active work, a news article named this person in the context of a specific project, or a compliance/contract deadline is imminent. General "new CIO" without a known mandate is NOT 8+.
-- 6–7 (Warm): Strong circumstantial signals — new executive role, company in transformation, relevant sector — but no confirmed active project.
-- 1–5 (Cool): General fit only, no meaningful signal. Exclude if you have nothing concrete.
+SCORING RULES — be strict and apply this hierarchy exactly:
+
+9–10 (Highest priority — get in BEFORE the work is awarded):
+- Open RFP, RFQ, or solicitation currently accepting responses
+- Vendor selection or evaluation phase actively underway — decision not yet made
+- Project announced but not yet awarded or started
+- Pre-procurement consulting or readiness assessment opportunity
+- Government entity in planning phase before issuing a formal solicitation
+These are the most valuable opportunities — Redhawk can compete for the work before a competitor is entrenched.
+
+7–8 (High — strong signal, no competitor locked in yet):
+- Project just awarded or just started (within last 60 days) — an SI may be selected but engagement is shallow enough that Redhawk could still get involved
+- New executive (CIO/CTO/CFO) hired within last 90 days with a known transformation mandate — no incumbent consulting firm established yet
+- Publicly announced initiative with no named partner yet
+- Active compliance or technology deadline creating urgency
+- Company replacing a failed implementation — prior SI fired or walked off
+
+5–6 (Moderate — worth monitoring, not urgent outreach):
+- Project clearly in progress with a named implementation partner or SI already engaged
+- Company mid-implementation — switching cost is high but not impossible if things are going badly
+- Strong buying signals but no opening to displace an incumbent yet
+
+3–4 (Low — general fit, no near-term opening):
+- General industry or technology fit with no specific signal
+- Project nearing completion — too late to get involved
+- Company recently completed a major implementation — next opportunity likely 3–5 years out
+
+1–2 (Exclude or deprioritize):
+- No meaningful signal at all
+- Project complete and stabilized
+- Company publicly happy with current vendor/system
+
+CRITICAL: If a company is described as "currently implementing," "mid-project," "in deployment," or "working with [SI partner]," score it 5 or lower — a competitor is almost certainly engaged. Never score an in-progress project 7 or higher.
 
 Return ONLY a JSON array (no other text). Each item must have exactly these fields:
 [{
