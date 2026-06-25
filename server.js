@@ -1119,13 +1119,42 @@ LINKEDIN & SOCIAL SIGNALS:
 
 Skip these companies already in our pipeline: ${existingList}
 
-SCORING RULES — be strict:
-- 8–10 (Hot): ONLY if you have specific, concrete evidence of an ACTIVE project or pain — e.g. an announced ERP replacement, a public RFP, a quoted exec describing the problem, job postings confirming an active initiative, a known compliance deadline, or a merger/acquisition requiring system consolidation. Vague fit is NOT enough.
-- 6–7 (Warm): Clear indicators suggest a need is likely coming — growth, new leadership, sector-typical pain — but no confirmed active project.
-- 1–5 (Cool): General industry fit only, no meaningful signal found. If you cannot find ANY real signal for a company, score it 1–5 or exclude it entirely.
+SCORING RULES — be strict and apply this hierarchy exactly:
+
+9–10 (Highest priority — get in BEFORE the work is awarded):
+- Open RFP, RFQ, or solicitation currently accepting responses
+- Vendor selection or evaluation phase actively underway — decision not yet made
+- Project announced but not yet awarded or started
+- Pre-procurement consulting or readiness assessment opportunity
+- Government entity in planning phase before issuing a formal solicitation
+These are the most valuable opportunities — Redhawk can compete for the work before a competitor is entrenched.
+
+7–8 (High — strong signal, no competitor locked in yet):
+- Project just awarded or just started (within last 60 days) — an SI may be selected but engagement is shallow enough that Redhawk could still get involved
+- New executive (CIO/CTO/CFO) hired within last 90 days with a known transformation mandate — no incumbent consulting firm established yet
+- Publicly announced initiative with no named partner yet
+- Active compliance or technology deadline creating urgency
+- Company replacing a failed implementation — prior SI fired or walked off
+
+5–6 (Moderate — worth monitoring, not urgent outreach):
+- Project clearly in progress with a named implementation partner or SI already engaged
+- Company mid-implementation — switching cost is high but not impossible if things are going badly
+- Strong buying signals but no opening to displace an incumbent yet
+
+3–4 (Low — general fit, no near-term opening):
+- General industry or technology fit with no specific signal
+- Project nearing completion — too late to get involved
+- Company recently completed a major implementation — next opportunity likely 3–5 years out
+
+1–2 (Exclude or deprioritize):
+- No meaningful signal at all
+- Project complete and stabilized
+- Company publicly happy with current vendor/system
+
+CRITICAL: If a company is described as "currently implementing," "mid-project," "in deployment," or "working with [SI partner]," score it 5 or lower — a competitor is almost certainly engaged. Never score an in-progress project 7 or higher.
 
 Return ONLY a JSON array, no other text. Each item must have exactly these fields.
-For "signals": 2–5 short specific tags (3–6 words each) explaining WHY this company is flagged — e.g. "SAP ECC End-of-Support", "Failed ERP Rollback", "Active AI Transformation", "M&A System Consolidation", "CIO Quoted on Pain", "LinkedIn Hiring Confirms Project", "ERP Over Budget & Late". Avoid vague tags like "ERP Need" or "Digital Transformation".
+For "signals": 2–5 short specific tags (3–6 words each) explaining WHY this company is flagged — e.g. "SAP ECC End-of-Support", "Failed ERP Rollback", "Active AI Transformation", "M&A System Consolidation", "CIO Quoted on Pain", "LinkedIn Hiring Confirms Project", "ERP Over Budget & Late", "Open RFP — Accepting Responses", "Vendor Selection Underway", "Pre-Award Opportunity", "New Executive — No Incumbent SI". Avoid vague tags like "ERP Need" or "Digital Transformation".
 [{
   "contactName": "Jane Doe or TBD - CIO",
   "company": "Acme Corp",
