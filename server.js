@@ -1,4 +1,4 @@
-﻿const http   = require('http');
+const http   = require('http');
 const https  = require('https');
 const fs     = require('fs');
 const path   = require('path');
@@ -516,17 +516,56 @@ R('POST', '/api/settings', async (req, res) => {
 });
 
 // ── Pipedrive Export ───────────────────────────────────────────────────────────
+function fmtExportDate(s) {
+  if (!s) return '';
+  const d = new Date(s.length === 10 ? s + 'T12:00:00' : s);
+  return isNaN(d) ? s : d.toLocaleDateString('en-US', {month:'short',day:'numeric',year:'numeric'});
+}
+function buildActivityLog(activities) {
+  if (!activities || !activities.length) return '';
+  const typeLabel = { call:'Call', email:'Email', linkedin:'LinkedIn Message', meeting:'Meeting', task:'Task' };
+  return activities.slice().sort((a,b)=>(b.dueDate||b.createdAt||'').localeCompare(a.dueDate||a.createdAt||'')).map(a => {
+    const type   = typeLabel[a.type] || a.type || 'Activity';
+    const date   = fmtExportDate(a.dueDate || a.createdAt);
+    const fu     = a.followUpDate ? ` | Follow-up: ${fmtExportDate(a.followUpDate)}` : '';
+    const done   = a.done ? ' [Done]' : '';
+    const note   = a.note ? `\n  Notes: ${a.note}` : '';
+    return `${type}${done} — ${date}${fu}\n  ${a.subject}${note}`;
+  }).join('\n---\n');
+}
 function toCsv(leads) {
-  const headers = ['Lead Title','First Name','Last Name','Organization','Email','Phone','Lead Source','Expected Close Date','Lead Value Amount','Lead Value Currency','Note'];
+  const headers = [
+    'Lead Title','First Name','Last Name','Organization','Email','Phone',
+    'Lead Source','Pipeline Stage','Follow-Up Date','Expected Close Date',
+    'Lead Value Amount','Lead Value Currency',
+    'Last Activity Type','Last Activity Date','Last Activity Follow-Up',
+    'Activity Log','Note'
+  ];
   const esc = v => `"${String(v||'').replace(/"/g,'""')}"`;
   const rows = leads.map(l => {
     const parts = (l.name||'').trim().split(' ');
-    const note  = [l.painPoint&&`Pain Point: ${l.painPoint}`,l.nextAction&&`Next Action: ${l.nextAction}`,l.serviceLine&&`Service Line: ${l.serviceLine}`,l.platform&&`Platform: ${l.platform}`,l.sourceModule&&`Source: ${l.sourceModule}`].filter(Boolean).join('\n');
+    const acts  = (l.activities||[]).slice().sort((a,b)=>(b.dueDate||b.createdAt||'').localeCompare(a.dueDate||a.createdAt||''));
+    const last  = acts[0];
+    const typeLabel = { call:'Call', email:'Email', linkedin:'LinkedIn Message', meeting:'Meeting', task:'Task' };
+    const note  = [
+      l.painPoint  && `Pain Point: ${l.painPoint}`,
+      l.nextAction && `Next Action: ${l.nextAction}`,
+      l.serviceLine&& `Service Line: ${l.serviceLine}`,
+      l.platform   && `Platform: ${l.platform}`,
+      l.sourceModule&&`Source: ${l.sourceModule}`
+    ].filter(Boolean).join('\n');
     return [
       `${(l.name||'').trim()}${l.org?' — '+l.org:''}`,
       parts[0]||'', parts.slice(1).join(' ')||'',
       l.org||'', l.email||'', l.phone||'', l.source||l.sourceModule||'',
-      l.closeDate||'', l.value||'', 'USD', note
+      l.stage||'',
+      fmtExportDate(l.followUpDate),
+      l.closeDate||'', l.value||'', 'USD',
+      last ? (typeLabel[last.type]||last.type||'') : '',
+      last ? fmtExportDate(last.dueDate||last.createdAt) : '',
+      last && last.followUpDate ? fmtExportDate(last.followUpDate) : '',
+      buildActivityLog(l.activities),
+      note
     ].map(esc).join(',');
   });
   return [headers.map(esc).join(','), ...rows].join('\r\n');
@@ -717,6 +756,20 @@ function parseAIJson(text) {
     const fixed = s.replace(/"(?:[^"\\]|\\.)*"/gs, m =>
       m.replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\t/g,'\\t')
     );
+    const r = JSON.parse(fixed); if (Array.isArray(r)) return r;
+  } catch(_) {}
+  return null;
+}
+
+function parseAIJson(text) {
+  let s = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
+  const start = s.indexOf('['); const end = s.lastIndexOf(']');
+  if (start === -1 || end === -1 || end < start) return null;
+  s = s.slice(start, end + 1);
+  try { const r = JSON.parse(s); if (Array.isArray(r)) return r; } catch(_) {}
+  try { const r = JSON.parse(s.replace(/,(\s*[}\]])/g,'$1')); if (Array.isArray(r)) return r; } catch(_) {}
+  try {
+    const fixed = s.replace(/"(?:[^"\\]|\\.)*"/gs, m => m.replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\t/g,'\\t'));
     const r = JSON.parse(fixed); if (Array.isArray(r)) return r;
   } catch(_) {}
   return null;
@@ -1220,13 +1273,8 @@ opportunityScore is 1–10 (integer). Only include verifiable, real companies. Q
     console.log(`[research] Tokens: ${response.usage.input_tokens} in / ${response.usage.output_tokens} out — cost $${cost.toFixed(4)}`);
   }
 
-  const text = response.content[0].text || '';
-  const match = text.match(/\[[\s\S]*\]/);
-  if (!match) { console.error('[research] No JSON array in response'); return { added: 0, error: 'No JSON returned' }; }
-
-  let items;
-  try { items = JSON.parse(match[0]); } catch(e) { console.error('[research] JSON parse error:', e.message); return { added: 0, error: 'JSON parse error — try again' }; }
-  if (!Array.isArray(items)) return { added: 0, error: 'Response was not an array' };
+  const items = parseAIJson(response.content[0].text || '');
+  if (!items) { console.error('[research] JSON parse failed'); return { added: 0, error: 'JSON parse error — try again' }; }
 
 
 
@@ -1435,10 +1483,9 @@ Return ONLY a JSON array (no other text). Each item must have exactly these fiel
 
 opportunityScore is 1–10 integer. Only include real, verifiable people. Quality matters — if you are not confident someone is a genuine opportunity, exclude them.`;
 
-    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 16000);
   let response;
   try {
-    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 8192);
+    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 16000);
   } catch(e) {
     console.error('[contacts] API call failed:', e.message);
     return { added: 0, error: e.message };
@@ -1455,13 +1502,8 @@ opportunityScore is 1–10 integer. Only include real, verifiable people. Qualit
     console.log(`[contacts] Tokens: ${response.usage.input_tokens} in / ${response.usage.output_tokens} out — cost $${cost.toFixed(4)}`);
   }
 
-  const text  = response.content[0].text || '';
-  const match = text.match(/\[[\s\S]*\]/);
-  if (!match) { console.error('[contacts] No JSON array in response'); return { added: 0, error: 'No JSON returned' }; }
-
-  let items;
-  try { items = JSON.parse(match[0]); } catch { return { added: 0, error: 'JSON parse error' }; }
-  if (!Array.isArray(items)) return { added: 0, error: 'Response was not an array' };
+  const items = parseAIJson(response.content[0].text || '');
+  if (!items) { console.error('[contacts] JSON parse failed'); return { added: 0, error: 'JSON parse error — try again' }; }
 
   // Apollo enrichment
   const apolloKey = (settings.apolloApiKey || '').trim();
@@ -1677,13 +1719,8 @@ opportunityScore is 1–10 (integer). Be thorough — these are specifically tar
     console.log(`[company] Tokens: ${response.usage.input_tokens} in / ${response.usage.output_tokens} out — cost $${cost.toFixed(4)}`);
   }
 
-  const text  = response.content[0].text || '';
-  const match = text.match(/\[[\s\S]*\]/);
-  if (!match) { console.error('[company] No JSON array in response'); return { added: 0, error: 'No JSON returned' }; }
-
-  let items;
-  try { items = JSON.parse(match[0]); } catch { return { added: 0, error: 'JSON parse error' }; }
-  if (!Array.isArray(items)) return { added: 0, error: 'Response was not an array' };
+  const items = parseAIJson(response.content[0].text || '');
+  if (!items) { console.error('[company] JSON parse failed'); return { added: 0, error: 'JSON parse error — try again' }; }
 
   // Apollo enrichment
   const apolloKey = (settings.apolloApiKey || '').trim();
