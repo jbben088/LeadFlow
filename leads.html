@@ -341,13 +341,37 @@ function exportBackup(leads) {
   const a = document.createElement('a'); a.href=url; a.download=`leadflow-backup-${new Date().toISOString().slice(0,10)}.json`; a.click(); URL.revokeObjectURL(url);
 }
 function exportToPipedrive(leads) {
-  const headers=['Lead Title','First Name','Last Name','Organization','Email','Phone','Lead Source','Expected Close Date','Lead Value Amount','Lead Value Currency','Owner Email','Note'];
+  const esc = v => `"${String(v==null?'':v).replace(/"/g,'""')}"`;
+  const fmtD = s => { if(!s) return ''; const d=new Date(s.length===10?s+'T12:00:00':s); return isNaN(d)?s:d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}); };
+  const typeLabel = {call:'Call',email:'Email',linkedin:'LinkedIn Message',meeting:'Meeting',task:'Task'};
+  const buildLog = acts => {
+    if(!acts||!acts.length) return '';
+    return acts.slice().sort((a,b)=>(b.dueDate||b.createdAt||'').localeCompare(a.dueDate||a.createdAt||'')).map(a=>{
+      const type=typeLabel[a.type]||a.type||'Activity';
+      const date=fmtD(a.dueDate||a.createdAt);
+      const fu=a.followUpDate?` | Follow-up: ${fmtD(a.followUpDate)}`:'';
+      const done=a.done?' [Done]':'';
+      const note=a.note?`\n  Notes: ${a.note}`:'';
+      return `${type}${done} — ${date}${fu}\n  ${a.subject}${note}`;
+    }).join('\n---\n');
+  };
+  const headers=['Lead Title','First Name','Last Name','Organization','Email','Phone','Lead Source','Pipeline Stage','Follow-Up Date','Expected Close Date','Lead Value Amount','Lead Value Currency','Last Activity Type','Last Activity Date','Last Activity Follow-Up','Activity Log','Note'];
   const rows=leads.map(l=>{
     const parts=(l.name||'').trim().split(' ');
+    const acts=(l.activities||[]).slice().sort((a,b)=>(b.dueDate||b.createdAt||'').localeCompare(a.dueDate||a.createdAt||''));
+    const last=acts[0];
     const note=[l.painPoint&&`Pain Point: ${l.painPoint}`,l.nextAction&&`Next Action: ${l.nextAction}`,l.serviceLine&&`Service Line: ${l.serviceLine}`,l.platform&&`Platform: ${l.platform}`].filter(Boolean).join('\n');
-    return [`${l.name||''}${l.org?' — '+l.org:''}`,parts[0]||'',parts.slice(1).join(' ')||'',l.org||'',l.email||'',l.phone||'',l.source||'',l.closeDate||'',l.value||'',l.value?'USD':'','bbass@agr-us.com',note];
+    return [
+      `${l.name||''}${l.org?' — '+l.org:''}`,parts[0]||'',parts.slice(1).join(' ')||'',
+      l.org||'',l.email||'',l.phone||'',l.source||'',l.stage||'',
+      fmtD(l.followUpDate),l.closeDate||'',l.value||'','USD',
+      last?(typeLabel[last.type]||last.type||''):'',
+      last?fmtD(last.dueDate||last.createdAt):'',
+      last&&last.followUpDate?fmtD(last.followUpDate):'',
+      buildLog(l.activities),note
+    ];
   });
-  const csv=[headers,...rows].map(r=>r.map(v=>`"${String(v==null?'':v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const csv=[headers,...rows].map(r=>r.map(esc).join(',')).join('\r\n');
   const blob=new Blob(['﻿'+csv],{type:'text/csv;charset=utf-8;'});
   const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=`pipedrive-leads-${new Date().toISOString().slice(0,10)}.csv`; a.click(); URL.revokeObjectURL(url);
 }
