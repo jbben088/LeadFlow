@@ -2002,29 +2002,43 @@ function ScriptModal({lead, onClose}) {
   const svc        = lead.serviceLine || 'digital transformation';
   const platform   = lead.platform || 'your current systems';
   const painSnip   = lead.painPoint ? lead.painPoint.split('.')[0] : '';
+  const sig = `Blair Bass\nSr. VP - Business Transformation Commercial\nRedhawk Digital Solutions\nbbass@redhawkdigital.ai`;
 
   const subject = `${company} — Quick thought on ${svc}`;
 
+  const opportunityHook = painSnip
+    ? `I saw that ${company} may be in the process of ${painSnip.toLowerCase().replace(/^[a-z]/,c=>c.toUpperCase()).endsWith('.')?painSnip.toLowerCase().slice(0,-1):painSnip.toLowerCase()}.`
+    : `I came across ${company} and wanted to reach out — specifically because of what I'm hearing from other ${industry} leaders right now.`;
+
   const emailTemplate = `Hi ${firstName},
 
-I came across ${company} and wanted to reach out — specifically because of what I'm hearing from other ${industry} leaders right now.
+${opportunityHook}
 
-${painSnip ? `A lot of ${industry} executives are dealing with ${painSnip.toLowerCase().replace(/^[A-Z]/,c=>c.toLowerCase())}. I have a feeling that might resonate.` : `We've been doing some interesting work with ${industry} organizations on ${svc} and the results have been worth talking about.`}
+Redhawk Digital Solutions focuses on ${svc} for ${lead.sector||'mid-market and enterprise'} organizations. We help teams cut through the complexity of ${platform!=='your current systems'?platform:'legacy environments'} and actually get to the outcomes they're after — faster than most expect.
 
-Redhawk Federal Solutions focuses on ${svc} for ${lead.sector||'mid-market and enterprise'} organizations. We help teams cut through the complexity of ${platform!=='your current systems'?platform:'legacy environments'} and actually get to the outcomes they're after — faster than most expect.
-
-I'm not trying to sell you anything today. I'd just like to spend 15 minutes learning more about where you're headed and share what we're seeing others in ${industry} do right now. If it's not relevant, I'll tell you that honestly.
+I'm not trying to sell you anything today. I'd just like to spend 15 minutes learning more about where you're headed and to understand if Redhawk could be a value-add partner with ${company}.
 
 Would any time this week or next work for a quick call?
 
 Thanks for your time,
-Blair Bass
-Redhawk Federal Solutions
-bbass@agr-us.com`;
+${sig}`;
+
+  const linkedInTemplate = `Hi ${firstName}:
+
+${opportunityHook}
+
+Redhawk Digital Solutions focuses on ${svc} for ${lead.sector||'Government / Public Sector'} organizations. We help teams cut through the complexity of ${platform!=='your current systems'?platform:'legacy environments'} and actually get to the outcomes they're after — faster than most expect.
+
+I'm not trying to sell you anything today. I'd just like to spend 15 minutes learning more about where you're headed and to understand if Redhawk could be a value-add partner with ${company}.
+
+Would any time this week or next work for a quick call?
+
+Thanks for your time,
+${sig}`;
 
   const phoneTemplate = `[OPENING — calm, unhurried tone]
 
-"Hi ${firstName}, this is Blair Bass calling from Redhawk Federal Solutions — did I catch you at a bad moment?"
+"Hi ${firstName}, this is Blair Bass calling from Redhawk Digital Solutions — did I catch you at a bad moment?"
 
   [If yes] → "No problem at all — when's a better time to reach you?"
   [If no]  → Continue ↓
@@ -2049,9 +2063,10 @@ bbass@agr-us.com`;
 
 ---
 [VOICEMAIL — if no answer]
-"Hi ${firstName}, this is Blair Bass from Redhawk Federal Solutions — 555-0100. I'm reaching out because we've been doing some work in ${industry} around ${svc} and I think there might be something worth a quick conversation. I'll also shoot you a short email. Hope to connect soon — thanks."`;
+"Hi ${firstName}, this is Blair Bass from Redhawk Digital Solutions. I'm reaching out because we've been doing some work in ${industry} around ${svc} and I think there might be something worth a quick conversation. I'll also shoot you a short email. Hope to connect soon — thanks."`;
 
   const [emailBody, setEmailBody] = useState(emailTemplate);
+  const [linkedInBody, setLinkedInBody] = useState(linkedInTemplate);
   const [phoneBody, setPhoneBody] = useState(phoneTemplate);
 
   const openEmail = () => {
@@ -2059,6 +2074,7 @@ bbass@agr-us.com`;
     window.open(url,'_blank');
   };
   const copy = text => navigator.clipboard.writeText(text).then(()=>alert('Copied to clipboard.')).catch(()=>alert('Select all and copy manually.'));
+  const liUrl = lead.linkedIn ? (lead.linkedIn.startsWith('http')?lead.linkedIn:'https://'+lead.linkedIn) : `https://www.linkedin.com/search/results/people/?keywords=${encodeURIComponent((lead.name||'')+' '+(lead.org||''))}`;
 
   return (
     <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
@@ -2069,6 +2085,7 @@ bbass@agr-us.com`;
         </div>
         <div style={{display:'flex',borderBottom:'1px solid var(--border)',background:'var(--bg)',flexShrink:0}}>
           <div className={`panel-tab${tab==='email'?' active':''}`} onClick={()=>setTab('email')}>✉️ Email</div>
+          <div className={`panel-tab${tab==='linkedin'?' active':''}`} onClick={()=>setTab('linkedin')} style={{color:'#0077b5'}}>💼 LinkedIn</div>
           <div className={`panel-tab${tab==='phone'?' active':''}`} onClick={()=>setTab('phone')}>📞 Phone Script</div>
         </div>
         <div className="modal-body">
@@ -2078,16 +2095,21 @@ bbass@agr-us.com`;
             <textarea className="script-preview" value={emailBody} onChange={e=>setEmailBody(e.target.value)}/>
             {!lead.email&&<div style={{fontSize:12,color:'var(--warning)',background:'#fff8f0',padding:'6px 10px',borderRadius:'var(--radius)',borderLeft:'3px solid var(--rh-gold)'}}>⚠ No email address on file — add one in the lead record before sending.</div>}
           </>}
+          {tab==='linkedin'&&<>
+            <div style={{fontSize:11,color:'var(--text-muted)'}}>Copy and paste into LinkedIn messaging. Keep it under 300 words — LinkedIn readers skim.</div>
+            <textarea className="script-preview" value={linkedInBody} onChange={e=>setLinkedInBody(e.target.value)}/>
+          </>}
           {tab==='phone'&&<>
             <div style={{fontSize:11,color:'var(--text-muted)'}}>Personalize as needed. Text in [brackets] is coaching guidance — don't read it aloud.</div>
             <textarea className="script-preview" style={{minHeight:340}} value={phoneBody} onChange={e=>setPhoneBody(e.target.value)}/>
           </>}
         </div>
         <div className="modal-footer" style={{justifyContent:'space-between'}}>
-          <button className="btn btn-ghost" onClick={()=>copy(tab==='email'?emailBody:phoneBody)}>📋 Copy to Clipboard</button>
+          <button className="btn btn-ghost" onClick={()=>copy(tab==='email'?emailBody:tab==='linkedin'?linkedInBody:phoneBody)}>📋 Copy to Clipboard</button>
           <div style={{display:'flex',gap:10}}>
             <button className="btn btn-ghost" onClick={onClose}>Close</button>
             {tab==='email'&&<button className="btn btn-primary" onClick={openEmail}>✉️ Open in Email App</button>}
+            {tab==='linkedin'&&<a href={liUrl} target="_blank" rel="noreferrer" className="btn btn-primary" style={{textDecoration:'none',background:'#0077b5'}}>💼 Open LinkedIn Profile</a>}
           </div>
         </div>
       </div>
