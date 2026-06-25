@@ -1096,7 +1096,7 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token}) {
             <button className="btn btn-ghost btn-sm" onClick={()=>setShowScript(true)} title="Generate outreach scripts">📧 Scripts</button>
             {nextStage&&<button className="btn btn-ghost btn-sm" style={{color:'var(--success)',borderColor:'var(--success)'}} onClick={()=>onAdvanceStage(lead,nextStage)}>→ {nextStage}</button>}
             {(()=>{const liName=lead.name?encodeURIComponent(lead.name+' '+(lead.org||'')):encodeURIComponent((lead.org||'')+' '+(lead.title||''));const liUrl=lead.linkedIn||`https://www.linkedin.com/search/results/people/?keywords=${liName}`;return(<a href={liUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{textDecoration:'none',color:'#0077b5'}} title={lead.linkedIn?'View LinkedIn Profile':'Search on LinkedIn'}>{lead.linkedIn?'🔗 LinkedIn':'🔍 Find on LinkedIn'}</a>);})()}
-            {token&&<button className="btn btn-ghost btn-sm" style={{color:'var(--rh-teal)'}} disabled={enrichingLead} onClick={async()=>{
+            {token&&<button className="btn btn-ghost btn-sm" style={{color:'var(--rh-teal)',borderColor:'var(--rh-teal)',fontWeight:600}} disabled={enrichingLead} onClick={async()=>{
               setEnrichingLead(true); setEnrichLeadMsg('');
               const r = await apiFetch('/api/apollo/enrich-person','POST',{name:lead.name,company:lead.org,linkedInUrl:lead.linkedIn},token);
               setEnrichingLead(false);
