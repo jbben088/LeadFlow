@@ -1067,7 +1067,7 @@ function ActivityModal({onSave, onClose, initial}) {
 }
 
 // ─── SIDE PANEL ───────────────────────────────────────────────────────────────
-function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token}) {
+function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token, currentUser}) {
   const [tab, setTab]           = useState('info');
   const [noteText, setNoteText] = useState('');
   const [showScript, setShowScript] = useState(false);
