@@ -1179,7 +1179,7 @@ opportunityScore is 1–10 (integer). Only include verifiable, real companies. Q
   console.log(`[research] Calling Anthropic API (${newsBlocks.length} news blocks for context)…`);
   let response;
   try {
-    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 8192);
+    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 16000);
   } catch(e) {
     console.error('[research] API call failed:', e.message);
     return { added: 0, error: e.message };
@@ -1202,7 +1202,10 @@ opportunityScore is 1–10 (integer). Only include verifiable, real companies. Q
   if (!match) { console.error('[research] No JSON array in response'); return { added: 0, error: 'No JSON returned' }; }
 
   let items;
-  try { items = JSON.parse(match[0]); } catch { return { added: 0, error: 'JSON parse error' }; }
+  try {
+    const cleaned = match[0].replace(/[ -]/g, c => c==='\n'||c==='\r'||c==='\t'?c:'');
+    items = JSON.parse(cleaned);
+  } catch(e) { console.error('[research] JSON parse error:', e.message); return { added: 0, error: 'JSON parse error — try again' }; }
   if (!Array.isArray(items)) return { added: 0, error: 'Response was not an array' };
 
   // Apollo enrichment — find real contact data for each company
