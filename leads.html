@@ -2841,6 +2841,12 @@ function BidsRFQModule({token, bids, setBids, settings}) {
     setLoading(false);
   };
 
+  const [editingBid, setEditingBid] = useState(null);
+  const [editDraft, setEditDraft] = useState({});
+
+  const openEdit = (bid) => { setEditingBid(bid.id); setEditDraft({registrationUrl:bid.registrationUrl||'',url:bid.url||'',contactAuthority:bid.contactAuthority||'',contactEmail:bid.contactEmail||'',contactPhone:bid.contactPhone||''}); };
+  const saveEdit = (bid) => { setBids(prev=>prev.map(b=>b.id===bid.id?{...b,...editDraft}:b)); setEditingBid(null); };
+
   const dismissBid = async (bid) => {
     setBids(prev => prev.map(b => b.id===bid.id ? {...b, dismissed:true} : b));
     await apiFetch('/api/dismiss-bid','POST',{bidName:bid.bidName, organization:bid.organization},token);
