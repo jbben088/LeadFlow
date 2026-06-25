@@ -1574,10 +1574,39 @@ STRUGGLING / FAILED PROJECTS (HIGHEST PRIORITY — they need a rescue): Is there
 
 LINKEDIN SIGNALS: Have executives at this company posted publicly about technology challenges, AI needs, project struggles, or digital transformation? Are their job postings signaling active investment in any of these areas?
 
-SCORING RULES — be strict even for named targets:
-- 8–10 (Hot): Specific, concrete evidence of an active project, announced initiative, open roles confirming investment, known pain point from public statements, compliance deadline, M&A activity, or — especially — a struggling/failed project that needs rescue.
-- 6–7 (Warm): Strong circumstantial fit — relevant sector, growth signals, leadership changes, AI/process signals — but no confirmed active project found.
-- 1–5 (Cool): General background only, no meaningful opportunity signal found in research.
+SCORING RULES — be strict and apply this hierarchy exactly:
+
+9–10 (Highest priority — get in BEFORE the work is awarded):
+- Open RFP, RFQ, or solicitation currently accepting responses
+- Vendor selection or evaluation phase actively underway — decision not yet made
+- Project announced but not yet awarded or started
+- Pre-procurement consulting or readiness assessment opportunity
+- Government entity in planning phase before issuing a formal solicitation
+These are the most valuable opportunities — Redhawk can compete for the work before a competitor is entrenched.
+
+7–8 (High — strong signal, no competitor locked in yet):
+- Project just awarded or just started (within last 60 days) — an SI may be selected but engagement is shallow enough that Redhawk could still get involved
+- New executive (CIO/CTO/CFO) hired within last 90 days with a known transformation mandate — no incumbent consulting firm established yet
+- Publicly announced initiative with no named partner yet
+- Active compliance or technology deadline creating urgency
+- Company replacing a failed implementation — prior SI fired or walked off
+
+5–6 (Moderate — worth monitoring, not urgent outreach):
+- Project clearly in progress with a named implementation partner or SI already engaged
+- Company mid-implementation — switching cost is high but not impossible if things are going badly
+- Strong buying signals but no opening to displace an incumbent yet
+
+3–4 (Low — general fit, no near-term opening):
+- General industry or technology fit with no specific signal
+- Project nearing completion — too late to get involved
+- Company recently completed a major implementation — next opportunity likely 3–5 years out
+
+1–2 (Exclude or deprioritize):
+- No meaningful signal at all
+- Project complete and stabilized
+- Company publicly happy with current vendor/system
+
+CRITICAL: If a company is described as "currently implementing," "mid-project," "in deployment," or "working with [SI partner]," score it 5 or lower — a competitor is almost certainly engaged. Never score an in-progress project 7 or higher.
 
 Return ONLY a JSON array, no other text. Each item must have exactly these fields.
 For "signals": 2–5 short specific tags (3–6 words each) explaining WHY this company is flagged — e.g. "SAP ECC End-of-Support", "Failed ERP Rollback", "Active AI Transformation", "M&A System Consolidation", "CIO Quoted on Pain", "LinkedIn Hiring Confirms Project", "ERP Over Budget & Late". Avoid vague tags like "ERP Need" or "Digital Transformation".
