@@ -854,14 +854,16 @@ function HelpModal({onClose}) {
 }
 
 // ─── USER MANAGEMENT MODAL ────────────────────────────────────────────────────
-function UserManagementModal({token, currentUser, onClose}) {
+function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
   const [users, setUsers]   = useState([]);
   const [tab, setTab]       = useState(currentUser.role==='admin'?'users':'password');
   const [newUser, setNewUser] = useState({username:'',password:'',role:'member'});
   const [pwd, setPwd]       = useState({current:'',next:'',confirm:''});
   const [msg, setMsg]       = useState({text:'',ok:true});
+  const [sig, setSig]       = useState({name:'',title:'',company:'',email:'',phone:'',linkedin:''});
 
   useEffect(()=>{ if(currentUser.role==='admin') apiFetch('/api/users','GET',null,token).then(d=>{ if(d.ok) setUsers(d.users); }); },[token]);
+  useEffect(()=>{ apiFetch('/api/signature','GET',null,token).then(d=>{ if(d.ok) setSig(s=>({...s,...d.signature})); }); },[token]);
 
   const flash = (text,ok=true) => { setMsg({text,ok}); setTimeout(()=>setMsg({text:'',ok:true}),3000); };
 
