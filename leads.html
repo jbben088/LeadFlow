@@ -880,7 +880,7 @@ function HelpModal({onClose}) {
           </>}
 
           {/* ── ADMIN ── */}
-          {tab==='admin'&&<>
+          {!showSearch&&tab==='admin'&&<>
             <H>User Accounts — Who Can Log In</H>
             <P>LeadFlow requires a username and password to access. This keeps your pipeline data private — only people Blair has explicitly added can log in. User management is handled through the <strong>Account & Users</strong> panel, which you reach by clicking the gear icon at the bottom of the left nav.</P>
             <H2>Two Roles — What Each Can Do</H2>
