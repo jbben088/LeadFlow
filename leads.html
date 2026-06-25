@@ -1028,9 +1028,21 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token}) {
   const [enrichLeadMsg, setEnrichLeadMsg] = useState('');
   const [showActModal, setShowActModal]   = useState(false);
   const [showEditModal, setShowEditModal] = useState(false);
+  const [editingAct, setEditingAct]       = useState(null);
 
   const addNote    = () => { if(!noteText.trim()) return; onUpdate({...lead,notes:[...lead.notes,{id:uid(),text:noteText.trim(),createdAt:now()}]}); setNoteText(''); };
-  const addActivity = f => { onUpdate({...lead,activities:[...lead.activities,{id:uid(),...f,done:false,createdAt:now()}],lastActivity:now()}); setShowActModal(false); };
+  const addActivity = f => {
+    const updates = {...lead, activities:[...lead.activities,{id:uid(),...f,done:false,createdAt:now()}], lastActivity:now()};
+    if(f.followUpDate) updates.followUpDate = f.followUpDate;
+    onUpdate(updates);
+    setShowActModal(false);
+  };
+  const saveEditAct = f => {
+    const updates = {...lead, activities:lead.activities.map(a=>a.id===editingAct.id?{...a,...f}:a), lastActivity:now()};
+    if(f.followUpDate) updates.followUpDate = f.followUpDate;
+    onUpdate(updates);
+    setEditingAct(null);
+  };
   const toggleAct  = id => onUpdate({...lead,activities:lead.activities.map(a=>a.id===id?{...a,done:!a.done}:a)});
   const delNote    = id => onUpdate({...lead,notes:lead.notes.filter(n=>n.id!==id)});
   const delAct     = id => onUpdate({...lead,activities:lead.activities.filter(a=>a.id!==id)});
