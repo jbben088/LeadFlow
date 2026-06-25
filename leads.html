@@ -1165,8 +1165,10 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token}) {
                     <div className={`activity-subject${a.done?' activity-done':''}`}>{a.subject}</div>
                     {a.note&&<div className="activity-meta">{a.note}</div>}
                     <div className="activity-meta" style={{marginTop:4}}>
-                      {a.dueDate?`Scheduled: ${fmtDate(a.dueDate)}`:fmtDate(a.createdAt)}
+                      {a.dueDate?`On: ${fmtDate(a.dueDate)}`:fmtDate(a.createdAt)}
+                      {a.followUpDate&&<span style={{color:'var(--rh-gold)',fontWeight:600,marginLeft:8}}>· Follow-up: {fmtDate(a.followUpDate)}</span>}
                       {' · '}<label style={{cursor:'pointer'}}><input type="checkbox" checked={a.done} onChange={()=>toggleAct(a.id)} style={{marginRight:4}}/>Done</label>
+                      {' · '}<button style={{background:'none',border:'none',cursor:'pointer',color:'var(--rh-teal)',fontSize:12,padding:0}} onClick={()=>setEditingAct(a)}>Edit</button>
                       {' · '}<button style={{background:'none',border:'none',cursor:'pointer',color:'var(--danger)',fontSize:12,padding:0}} onClick={()=>delAct(a.id)}>Remove</button>
                     </div>
                   </div>
