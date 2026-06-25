@@ -2060,8 +2060,14 @@ function DashboardModule({leads, teamMembers, token, currentUser}) {
 }
 
 // ─── SCRIPT MODAL ─────────────────────────────────────────────────────────────
-function ScriptModal({lead, onClose}) {
+function ScriptModal({lead, onClose, token, currentUser}) {
   const [tab, setTab] = useState('email');
+  const [userSig, setUserSig] = useState(null);
+
+  useEffect(()=>{
+    if(token) apiFetch('/api/signature','GET',null,token).then(d=>{ if(d.ok) setUserSig(d.signature); });
+  },[token]);
+
   const firstName  = (lead.name||'').split(' ')[0] || 'there';
   const company    = lead.org || 'your organization';
   const industry   = lead.industry || 'your industry';
@@ -2076,7 +2082,14 @@ function ScriptModal({lead, onClose}) {
     const raw = m ? m[1] : p;
     return raw.replace(/[.!?]+$/, '').trim();
   })();
-  const sig = `Blair Bass\nSr. VP - Business Transformation Commercial\nRedhawk Digital Solutions\nbbass@redhawkdigital.ai`;
+
+  const buildSig = (s) => {
+    if (!s || !s.name) return `Blair Bass\nSr. VP - Business Transformation Commercial\nRedhawk Digital Solutions\nbbass@redhawkdigital.ai`;
+    return [s.name, s.title, s.company, s.email, s.phone, s.linkedin].filter(Boolean).join('\n');
+  };
+  const sig = buildSig(userSig);
+  const callerName = (userSig && userSig.name) ? userSig.name : 'Blair Bass';
+  const callerCompany = (userSig && userSig.company) ? userSig.company : 'Redhawk Digital Solutions';
 
   const subject = `${company} — Quick thought on ${svc}`;
 
