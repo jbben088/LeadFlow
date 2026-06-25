@@ -3009,7 +3009,11 @@ function BidsRFQModule({token, bids, setBids, settings}) {
                   <div style={{display:'flex',gap:10,alignItems:'center',flexWrap:'wrap'}}>
                     {bid.registrationUrl&&!bid.dismissed&&<a href={bid.registrationUrl} target="_blank" rel="noreferrer" className="btn btn-primary btn-sm" style={{textDecoration:'none'}}>Register</a>}
                     {bid.url&&!bid.dismissed&&<a href={bid.url} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{textDecoration:'none'}}>View Bid</a>}
-                    {!bid.dismissed&&<button className="btn btn-ghost btn-sm" onClick={()=>editingBid===bid.id?setEditingBid(null):openEdit(bid)} style={{fontSize:12}}>✏️ {editingBid===bid.id?'Close':'Add / Edit Details'}</button>}
+                    {!bid.dismissed&&<button className="btn btn-ghost btn-sm" onClick={()=>researchBid(bid)} disabled={researchingBid===bid.id} style={{fontSize:12,color:'var(--rh-teal)'}}>
+                      {researchingBid===bid.id?'🔍 Researching...':'🔍 Research Details'}
+                    </button>}
+                    {researchMsg[bid.id]&&<span style={{fontSize:12,color:'var(--success)',fontWeight:600}}>{researchMsg[bid.id]}</span>}
+                    {!bid.dismissed&&<button className="btn btn-ghost btn-sm" onClick={()=>editingBid===bid.id?setEditingBid(null):openEdit(bid)} style={{fontSize:12}}>✏️ {editingBid===bid.id?'Close':'Edit Details'}</button>}
                     {bid.dismissed
                       ? <span style={{fontSize:12,color:'var(--text-muted)',fontStyle:'italic'}}>Ignored</span>
                       : <button className="btn btn-ghost btn-sm" onClick={()=>dismissBid(bid)} style={{color:'var(--text-muted)',fontSize:12}}>Ignore</button>
