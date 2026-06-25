@@ -1833,6 +1833,55 @@ Confidence rules:
   jsonRes(res, 200, {ok:true, added:saved.length, items:saved});
 });
 
+// ── Research individual bid details ───────────────────────────────────────────
+R('POST', '/api/research-bid', async (req, res) => {
+  if (!requireAuth(req, res)) return;
+  const s = getSettings();
+  const apiKey = (s.anthropicApiKey||'').trim();
+  if (!apiKey) return jsonRes(res, 400, {ok:false, error:'Anthropic API key not configured.'});
+
+  const { bidName, bidNumber, organization, description } = req.body || {};
+  if (!bidName) return jsonRes(res, 400, {ok:false, error:'bidName required'});
+
+  const today = new Date().toISOString().slice(0,10);
+  const prompt = `You are a government procurement research specialist. Research the following specific bid/solicitation and return all contact and URL details you can find.
+
+BID NAME: ${bidName}
+SOLICITATION NUMBER: ${bidNumber||'unknown'}
+ISSUING ORGANIZATION: ${organization||'unknown'}
+DESCRIPTION: ${description||''}
+TODAY: ${today}
+
+Find and return ALL of the following:
+1. The direct SAM.gov URL for this solicitation (format: https://sam.gov/opp/[GUID]/view or https://sam.gov/opp/... )
+2. A registration or response submission URL if different from the info page
+3. The primary contracting officer or point of contact full name
+4. Their official email address
+5. Their phone number
+
+For federal solicitations, check SAM.gov. For state/local, check the relevant procurement portal. Return ONLY a JSON object with these exact fields (use null if not found):
+{
+  "url": "direct link to bid posting page",
+  "registrationUrl": "link to register/submit response, or null if same as url",
+  "contactAuthority": "full name of contracting officer or POC",
+  "contactEmail": "email address",
+  "contactPhone": "phone number",
+  "notes": "any other useful detail (e.g. amendment info, Q&A deadline)"
+}`;
+
+  let response;
+  try { response = await callAnthropicAPI(apiKey, [{role:'user', content:prompt}], 2048); }
+  catch(e) { return jsonRes(res, 500, {ok:false, error:e.message}); }
+
+  const text = response?.content?.[0]?.text || '';
+  const match = text.match(/\{[\s\S]*\}/);
+  if (!match) return jsonRes(res, 200, {ok:true, data:{}});
+
+  let data = {};
+  try { data = JSON.parse(match[0]); } catch { data = {}; }
+  jsonRes(res, 200, {ok:true, data});
+});
+
 // ── Search Events/Conferences ──────────────────────────────────────────────────
 R('POST', '/api/search-events', async (req, res) => {
   if (!requireAuth(req, res)) return;
