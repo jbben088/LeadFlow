@@ -3511,7 +3511,7 @@ function App() {
       {activeTab==='erp-research'&&<ResearchModule items={erpResearch} setItems={setErpResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Business/Technology Solutions Intelligence" sourceModuleTag="Business/Technology Solutions Intelligence" erpSystems={settings.erpSystems||DEFAULT_SETTINGS.erpSystems} token={token}/>}
 
       {/* COMPANY RESEARCH MODULE */}
-      {activeTab==='company-research'&&<ResearchModule items={companyResearch} setItems={setCompanyResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Company Research Intelligence" sourceModuleTag="Company Research Intelligence" erpSystems={settings.erpSystems||DEFAULT_SETTINGS.erpSystems}/>}
+      {activeTab==='company-research'&&<ResearchModule items={companyResearch} setItems={setCompanyResearch} onPromote={promoteLead} teamMembers={teamMembers} moduleLabel="Company Research Intelligence" sourceModuleTag="Company Research Intelligence" erpSystems={settings.erpSystems||DEFAULT_SETTINGS.erpSystems} token={token}/>}
 
       {/* CONTACT LOOKUP MODULE */}
       {activeTab==='contact-lookup'&&<ContactLookupModule token={token} settings={settings}/>}
