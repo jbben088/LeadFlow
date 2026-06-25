@@ -481,6 +481,20 @@ R('DELETE', '/api/users', async (req, res) => {
   jsonRes(res, 200, {ok:true});
 });
 
+R('GET', '/api/signature', (req, res) => {
+  const s = requireAuth(req, res); if (!s) return;
+  const user = db.prepare('SELECT signature FROM users WHERE username=?').get(s.username);
+  const sig = user && user.signature ? JSON.parse(user.signature) : {};
+  jsonRes(res, 200, {ok:true, signature: sig});
+});
+
+R('POST', '/api/signature', async (req, res) => {
+  const s = requireAuth(req, res); if (!s) return;
+  const {signature} = await parseBody(req);
+  db.prepare('UPDATE users SET signature=? WHERE username=?').run(JSON.stringify(signature||{}), s.username);
+  jsonRes(res, 200, {ok:true});
+});
+
 R('POST', '/api/change-password', async (req, res) => {
   const s = requireAuth(req, res); if (!s) return;
   const {currentPassword, newPassword} = await parseBody(req);
