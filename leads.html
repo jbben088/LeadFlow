@@ -1621,6 +1621,7 @@ function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='C
               <div className="panel-actions">
                 {selected.status!=='Promoted'&&selected.status!=='Archived'&&<button className="btn btn-primary btn-sm" onClick={()=>handlePromote(selected)}>→ Move to Active Leads</button>}
                 {selected.status==='Promoted'&&<span style={{color:'var(--success)',fontSize:13,fontWeight:600}}>✓ In Active Leads</span>}
+                {(()=>{const liName=selected.contactName&&!selected.contactName.startsWith('TBD')?encodeURIComponent(selected.contactName+' '+(selected.company||'')):encodeURIComponent((selected.company||'')+' '+(selected.title||''));const liUrl=selected.linkedInUrl||`https://www.linkedin.com/search/results/people/?keywords=${liName}`;return(<a href={liUrl} target="_blank" rel="noreferrer" className="btn btn-ghost btn-sm" style={{textDecoration:'none',color:'#0077b5'}} title={selected.linkedInUrl?'View LinkedIn Profile':'Search on LinkedIn'}>{selected.linkedInUrl?'🔗 LinkedIn':'🔍 Find on LinkedIn'}</a>);})()}
                 {token&&<button className="btn btn-ghost btn-sm" style={{color:'var(--rh-teal)'}} disabled={enriching} onClick={async()=>{
                   setEnrichMsg(''); setApolloCandidates(null);
                   const isTBD = !selected.contactName || selected.contactName.startsWith('TBD') || selected.contactName.toLowerCase().includes('tbd');
