@@ -850,7 +850,7 @@ function HelpModal({onClose}) {
           </>}
 
           {/* ── MAINTENANCE ── */}
-          {tab==='settings'&&<>
+          {!showSearch&&tab==='settings'&&<>
             <H>Maintenance & Settings — Configuring LeadFlow</H>
             <P>The Maintenance module is the control panel for LeadFlow. Most users will rarely need to come here — it's mainly for Blair to set up and adjust how the system behaves. There are five tabs inside Maintenance, each covering a different area of configuration.</P>
             <H2>👥 Team Members — Who's on the Team</H2>
