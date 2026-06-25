@@ -615,7 +615,7 @@ function HelpModal({onClose}) {
           {/* ── OVERVIEW ── */}
           {tab==='overview'&&<>
             <H>Welcome to LeadFlow</H>
-            <P>LeadFlow is Redhawk's internal business development tool — think of it as a private CRM built specifically for how Redhawk works. It lives on Blair's laptop (not in the cloud), so your data is completely under Redhawk's control. You access it through a web browser, just like any website, by going to the link Blair shares with you.</P>
+            <P>LeadFlow is Redhawk's internal business development tool — think of it as a private CRM built specifically for how Redhawk works. It runs on a dedicated private AWS server (not anyone's laptop), so it's available 24/7 from anywhere. Access is secured through Tailscale — a private encrypted network — so only authorized Redhawk team members can reach it. No one outside the team can see or access LeadFlow.</P>
             <P>The system has three jobs: <strong>(1)</strong> help you track and advance every sales opportunity through the pipeline, <strong>(2)</strong> automatically find new opportunities every night using AI so your pipeline is always growing, and <strong>(3)</strong> send a formatted report to Pipedrive every Wednesday so Redhawk's CRM stays current.</P>
             <H2>The Six Areas of LeadFlow</H2>
             <Row icon="📈" label="Dashboard">A scoreboard. Shows how the team is performing — open pipeline value, win rate, hot leads, overdue follow-ups. Each person sees their own numbers; Blair sees the full team view. Opens automatically when you log in.</Row>
@@ -628,7 +628,7 @@ function HelpModal({onClose}) {
             <P>Most changes save automatically — editing a lead, adding a note, promoting a contact, changing a stage. You'll see a brief <strong style={{color:'var(--rh-teal)'}}>✓ Saved</strong> flash in the header confirming it went through.</P>
             <P><strong>Maintenance settings (API Keys, Export Settings, SSO)</strong> have an explicit <strong>Save</strong> button at the bottom of each form. Click it after entering or changing any API key, export recipient, or SSO credential. A green <strong style={{color:'var(--success)'}}>✓ Saved</strong> confirmation appears next to the button to confirm it worked.</P>
             <H2>Where Your Data Lives</H2>
-            <P>Everything is stored in a single database file on Blair's laptop — not in any cloud service. This means your data is private, there are no monthly fees, and nothing disappears if an external service shuts down. The tradeoff is that Blair's laptop needs to be on and running for others to access the system.</P>
+            <P>Everything is stored in a single database file on a private AWS Lightsail server in a US data center — completely under Redhawk's control. The server runs 24/7 and the database is automatically backed up daily. Access is only possible through the Tailscale private network, which means the system is completely invisible to the public internet.</P>
           </>}
 
           {/* ── DASHBOARD ── */}
