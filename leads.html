@@ -2001,13 +2001,22 @@ function ScriptModal({lead, onClose}) {
   const industry   = lead.industry || 'your industry';
   const svc        = lead.serviceLine || 'digital transformation';
   const platform   = lead.platform || 'your current systems';
-  const painSnip   = lead.painPoint ? lead.painPoint.split('.')[0] : '';
+  // Extract first complete sentence without breaking on decimal points or dollar amounts
+  const painSnip = (() => {
+    const p = (lead.painPoint || '').trim();
+    if (!p) return '';
+    // Split only where a period is followed by a space and a capital letter (true sentence boundary)
+    const m = p.match(/^(.*?)(?:\.\s+[A-Z]|$)/);
+    const raw = m ? m[1] : p;
+    return raw.replace(/[.!?]+$/, '').trim();
+  })();
   const sig = `Blair Bass\nSr. VP - Business Transformation Commercial\nRedhawk Digital Solutions\nbbass@redhawkdigital.ai`;
 
   const subject = `${company} — Quick thought on ${svc}`;
 
+  // Use painSnip as its own sentence — never embed raw research text as a grammatical clause
   const opportunityHook = painSnip
-    ? `I saw that ${company} may be in the process of ${painSnip.toLowerCase().replace(/^[a-z]/,c=>c.toUpperCase()).endsWith('.')?painSnip.toLowerCase().slice(0,-1):painSnip.toLowerCase()}.`
+    ? `I came across ${company} recently and wanted to reach out.\n\n${painSnip.charAt(0).toUpperCase() + painSnip.slice(1)}${painSnip.endsWith('.') ? '' : '.'}`
     : `I came across ${company} and wanted to reach out — specifically because of what I'm hearing from other ${industry} leaders right now.`;
 
   const redhawkBlurbFull = `Redhawk Digital Solutions is an Irving, TX-based business transformation firm with 30+ years of hands-on execution experience across ERP modernization, supply chain, finance systems, AI integration, and cybersecurity — for both commercial and government organizations.
