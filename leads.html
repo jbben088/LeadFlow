@@ -2843,6 +2843,33 @@ function BidsRFQModule({token, bids, setBids, settings}) {
 
   const [editingBid, setEditingBid] = useState(null);
   const [editDraft, setEditDraft] = useState({});
+  const [researchingBid, setResearchingBid] = useState(null);
+  const [researchMsg, setResearchMsg] = useState({});
+
+  const researchBid = async (bid) => {
+    setResearchingBid(bid.id);
+    setResearchMsg(m=>({...m,[bid.id]:''}));
+    try {
+      const r = await apiFetch('/api/research-bid','POST',{bidName:bid.bidName,bidNumber:bid.bidNumber,organization:bid.organization,description:bid.description},token);
+      if (r.ok && r.data) {
+        const merged = {...bid};
+        if (r.data.url && !bid.url) merged.url = r.data.url;
+        if (r.data.registrationUrl) merged.registrationUrl = r.data.registrationUrl;
+        if (r.data.contactAuthority && !bid.contactAuthority) merged.contactAuthority = r.data.contactAuthority;
+        if (r.data.contactEmail && !bid.contactEmail) merged.contactEmail = r.data.contactEmail;
+        if (r.data.contactPhone && !bid.contactPhone) merged.contactPhone = r.data.contactPhone;
+        if (r.data.notes) merged.researchNotes = r.data.notes;
+        setBids(prev=>prev.map(b=>b.id===bid.id?merged:b));
+        setResearchMsg(m=>({...m,[bid.id]:'✓ Details updated'}));
+      } else {
+        setResearchMsg(m=>({...m,[bid.id]:'No additional details found'}));
+      }
+    } catch(e) {
+      setResearchMsg(m=>({...m,[bid.id]:'Research failed'}));
+    }
+    setResearchingBid(null);
+    setTimeout(()=>setResearchMsg(m=>({...m,[bid.id]:''})), 4000);
+  };
 
   const openEdit = (bid) => { setEditingBid(bid.id); setEditDraft({registrationUrl:bid.registrationUrl||'',url:bid.url||'',contactAuthority:bid.contactAuthority||'',contactEmail:bid.contactEmail||'',contactPhone:bid.contactPhone||''}); };
   const saveEdit = (bid) => { setBids(prev=>prev.map(b=>b.id===bid.id?{...b,...editDraft}:b)); setEditingBid(null); };
