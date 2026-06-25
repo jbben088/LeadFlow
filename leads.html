@@ -1179,6 +1179,7 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token}) {
         </div>
       </div>
       {showActModal&&<ActivityModal onSave={addActivity} onClose={()=>setShowActModal(false)}/>}
+      {editingAct&&<ActivityModal initial={editingAct} onSave={saveEditAct} onClose={()=>setEditingAct(null)}/>}
       {showEditModal&&<LeadModal lead={lead} onSave={u=>{onUpdate({...lead,...u});setShowEditModal(false);}} onClose={()=>setShowEditModal(false)}/>}
       {showScript&&<ScriptModal lead={lead} onClose={()=>setShowScript(false)}/>}
     </>
