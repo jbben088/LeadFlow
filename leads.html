@@ -1333,6 +1333,7 @@ function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='C
   const [selected, setSelected]         = useState(null);
   const [enriching, setEnriching]       = useState(false);
   const [enrichMsg, setEnrichMsg]       = useState('');
+  const [apolloCandidates, setApolloCandidates] = useState(null);
   const [showCoSearch, setShowCoSearch] = useState(false);
   const [coQuery, setCoQuery]           = useState('');
   const [coResults, setCoResults]       = useState([]);
