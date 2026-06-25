@@ -928,6 +928,20 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
             </div>
           </>}
 
+          {tab==='signature'&&<>
+            <div style={{fontSize:13,color:'var(--text-muted)',marginBottom:4}}>Your signature appears in all outreach scripts (email, LinkedIn, phone).</div>
+            <div className="form-group"><label>FULL NAME</label><input placeholder="Blair Bass" value={sig.name} onChange={e=>setSig(s=>({...s,name:e.target.value}))} /></div>
+            <div className="form-group"><label>TITLE</label><input placeholder="Sr. VP - Business Transformation Commercial" value={sig.title} onChange={e=>setSig(s=>({...s,title:e.target.value}))} /></div>
+            <div className="form-group"><label>COMPANY</label><input placeholder="Redhawk Digital Solutions" value={sig.company} onChange={e=>setSig(s=>({...s,company:e.target.value}))} /></div>
+            <div className="form-group"><label>EMAIL</label><input placeholder="bbass@redhawkdigital.ai" value={sig.email} onChange={e=>setSig(s=>({...s,email:e.target.value}))} /></div>
+            <div className="form-group"><label>PHONE (optional)</label><input placeholder="555-555-5555" value={sig.phone} onChange={e=>setSig(s=>({...s,phone:e.target.value}))} /></div>
+            <div className="form-group"><label>LINKEDIN URL (optional)</label><input placeholder="linkedin.com/in/yourprofile" value={sig.linkedin} onChange={e=>setSig(s=>({...s,linkedin:e.target.value}))} /></div>
+            <div style={{background:'var(--bg)',borderRadius:'var(--radius)',padding:'10px 12px',fontSize:12,color:'var(--text-muted)',fontFamily:'monospace',whiteSpace:'pre-wrap',marginTop:4}}>
+              {[sig.name,sig.title,sig.company,sig.email,sig.phone,sig.linkedin].filter(Boolean).join('\n')||'— preview will appear here —'}
+            </div>
+            <button className="btn btn-primary btn-sm" style={{marginTop:4}} onClick={saveSig}>Save Signature</button>
+          </>}
+
           {tab==='password'&&<>
             <div style={{fontSize:13,color:'var(--text-muted)'}}>Changing password for: <strong style={{color:'var(--text)'}}>{currentUser.username}</strong></div>
             <div className="form-group"><label>CURRENT PASSWORD</label><input type="password" value={pwd.current} onChange={e=>setPwd(p=>({...p,current:e.target.value}))} autoFocus /></div>
