@@ -1622,25 +1622,66 @@ function ResearchModule({items, setItems, onPromote, teamMembers, moduleLabel='C
                 {selected.status!=='Promoted'&&selected.status!=='Archived'&&<button className="btn btn-primary btn-sm" onClick={()=>handlePromote(selected)}>→ Move to Active Leads</button>}
                 {selected.status==='Promoted'&&<span style={{color:'var(--success)',fontSize:13,fontWeight:600}}>✓ In Active Leads</span>}
                 {token&&<button className="btn btn-ghost btn-sm" style={{color:'var(--rh-teal)'}} disabled={enriching} onClick={async()=>{
-                  setEnriching(true); setEnrichMsg('');
-                  const r=await apiFetch('/api/apollo/enrich-person','POST',{name:selected.contactName,company:selected.company,linkedInUrl:selected.linkedInUrl},token);
-                  setEnriching(false);
-                  if(r.ok&&r.person){
-                    const p=r.person;
-                    const updated={...selected};
-                    if(p.email&&!selected.email) updated.email=p.email;
-                    if(p.phone&&!selected.phone) updated.phone=p.phone;
-                    if(p.linkedInUrl&&!selected.linkedInUrl) updated.linkedInUrl=p.linkedInUrl;
-                    if(p.title&&selected.title==='Unknown') updated.title=p.title;
-                    if(p.location) updated.location=p.location;
-                    updated.apolloEnriched=true;
-                    setItems(prev=>prev.map(i=>i.id===selected.id?updated:i));
-                    setSelected(updated);
-                    setEnrichMsg(`Found: ${[p.email,p.phone].filter(Boolean).join(' · ')||'profile matched, no new contact info'}`);
-                  } else { setEnrichMsg(r.error||'No Apollo match found.'); }
+                  setEnrichMsg(''); setApolloCandidates(null);
+                  const isTBD = !selected.contactName || selected.contactName.startsWith('TBD') || selected.contactName.toLowerCase().includes('tbd');
+                  if(isTBD){
+                    setEnriching(true);
+                    const titleHint=(selected.title||'').toLowerCase();
+                    let titles=[];
+                    if(titleHint.includes('cio')||titleHint.includes('information')) titles=['CIO','Chief Information Officer','VP of IT','VP Information Technology','Director of IT'];
+                    else if(titleHint.includes('cfo')||titleHint.includes('finance')) titles=['CFO','Chief Financial Officer','VP Finance','VP of Finance'];
+                    else if(titleHint.includes('cto')||titleHint.includes('technology')) titles=['CTO','Chief Technology Officer','VP of Technology'];
+                    else if(titleHint.includes('coo')||titleHint.includes('operations')) titles=['COO','Chief Operating Officer','VP of Operations'];
+                    else titles=['CIO','CTO','CFO','COO','Chief Information Officer','VP of IT','Director of IT'];
+                    const r=await apiFetch('/api/apollo/people-search','POST',{company:selected.company,titles},token);
+                    setEnriching(false);
+                    if(r.ok&&r.people&&r.people.length>0){ setApolloCandidates(r.people); }
+                    else { setEnrichMsg('No contacts found in Apollo for this company.'); }
+                  } else {
+                    setEnriching(true);
+                    const r=await apiFetch('/api/apollo/enrich-person','POST',{name:selected.contactName,company:selected.company,linkedInUrl:selected.linkedInUrl},token);
+                    setEnriching(false);
+                    if(r.ok&&r.person){
+                      const p=r.person;
+                      const updated={...selected};
+                      if(p.email&&!selected.email) updated.email=p.email;
+                      if(p.phone&&!selected.phone) updated.phone=p.phone;
+                      if(p.linkedInUrl&&!selected.linkedInUrl) updated.linkedInUrl=p.linkedInUrl;
+                      if(p.title&&selected.title==='Unknown') updated.title=p.title;
+                      if(p.location) updated.location=p.location;
+                      updated.apolloEnriched=true;
+                      setItems(prev=>prev.map(i=>i.id===selected.id?updated:i));
+                      setSelected(updated);
+                      setEnrichMsg(`Found: ${[p.email,p.phone].filter(Boolean).join(' · ')||'profile matched, no new contact info'}`);
+                    } else { setEnrichMsg(r.error||'No Apollo match found.'); }
+                  }
                 }}>{enriching?'Searching Apollo…':'🔍 Enrich with Apollo'}</button>}
               </div>
               {enrichMsg&&<div style={{fontSize:11,padding:'2px 0 6px',color:enrichMsg.startsWith('No')||enrichMsg.startsWith('Apollo')?'var(--text-muted)':'#1a7a4a',fontWeight:500}}>{enrichMsg}</div>}
+              {apolloCandidates&&apolloCandidates.length>0&&(
+                <div style={{background:'var(--bg)',border:'1px solid var(--border)',borderRadius:8,padding:12,marginBottom:6}}>
+                  <div style={{fontSize:12,fontWeight:700,color:'var(--rh-navy)',marginBottom:8}}>Select the right contact:</div>
+                  {apolloCandidates.map((p,i)=>(
+                    <div key={i} onClick={()=>{
+                      const updated={...selected};
+                      if(p.contactName||p.name) updated.contactName=p.contactName||p.name;
+                      if(p.email) updated.email=p.email;
+                      if(p.phone) updated.phone=p.phone;
+                      if(p.linkedInUrl) updated.linkedInUrl=p.linkedInUrl;
+                      if(p.title) updated.title=p.title;
+                      updated.apolloEnriched=true;
+                      setItems(prev=>prev.map(i=>i.id===selected.id?updated:i));
+                      setSelected(updated);
+                      setApolloCandidates(null);
+                      setEnrichMsg(`Applied: ${p.contactName||p.name||''}${p.email?' · '+p.email:''}`);
+                    }} style={{padding:'8px 10px',borderRadius:6,cursor:'pointer',marginBottom:4,background:'var(--surface)',border:'1px solid var(--border)',fontSize:12}}>
+                      <div style={{fontWeight:600}}>{p.contactName||p.name}</div>
+                      <div style={{color:'var(--text-muted)'}}>{p.title} · {p.email||'email not shown'}</div>
+                    </div>
+                  ))}
+                  <button onClick={()=>setApolloCandidates(null)} style={{fontSize:11,color:'var(--text-muted)',background:'none',border:'none',cursor:'pointer',marginTop:4}}>Cancel</button>
+                </div>
+              )}
               <div className="panel-tabs" style={{marginTop:0}}><div className="panel-tab active" style={{color:'var(--rh-crimson)',borderBottomColor:'var(--rh-crimson)'}}>Research Details</div></div>
             </div>
             <div className="panel-body">
