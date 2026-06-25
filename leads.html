@@ -659,15 +659,37 @@ function HelpModal({onClose}) {
           <h2>❓ LeadFlow Help & Guide</h2>
           <button className="modal-close" onClick={onClose}>×</button>
         </div>
-        <div style={{display:'flex',borderBottom:'1px solid var(--border)',background:'var(--bg)',flexShrink:0,overflowX:'auto'}}>
+        <div style={{padding:'8px 16px',borderBottom:'1px solid var(--border)',background:'var(--bg)',flexShrink:0}}>
+          <div style={{position:'relative'}}>
+            <span style={{position:'absolute',left:10,top:'50%',transform:'translateY(-50%)',color:'var(--text-muted)',fontSize:13,pointerEvents:'none'}}>🔍</span>
+            <input style={{width:'100%',padding:'7px 32px',border:'1px solid var(--border)',borderRadius:'var(--radius)',fontSize:13,background:'#fff',outline:'none',boxSizing:'border-box'}} placeholder="Search help… try 'signature', 'backup', 'tailscale', 'export'" value={search} onChange={e=>setSearch(e.target.value)} autoComplete="off"/>
+            {search&&<button onClick={()=>setSearch('')} style={{position:'absolute',right:8,top:'50%',transform:'translateY(-50%)',border:'none',background:'none',cursor:'pointer',color:'var(--text-muted)',fontSize:18,lineHeight:1}}>×</button>}
+          </div>
+        </div>
+        {!showSearch&&<div style={{display:'flex',borderBottom:'1px solid var(--border)',background:'var(--bg)',flexShrink:0,overflowX:'auto'}}>
           {tabs.map(t=>(
             <div key={t.id} className={`panel-tab${tab===t.id?' active':''}`} style={{fontSize:11,padding:'10px 13px',whiteSpace:'nowrap'}} onClick={()=>setTab(t.id)}>{t.label}</div>
           ))}
-        </div>
+        </div>}
         <div className="modal-body" style={{gap:0}}>
+          {showSearch&&results.length===0&&<div style={{textAlign:'center',padding:'48px 20px',color:'var(--text-muted)'}}>
+            <div style={{fontSize:28,marginBottom:8}}>🔍</div>
+            <div style={{fontSize:14,fontWeight:500}}>No results for "{search}"</div>
+            <div style={{fontSize:12,marginTop:4}}>Try a different keyword</div>
+          </div>}
+          {showSearch&&results.length>0&&<div>
+            <div style={{fontSize:11,color:'var(--text-muted)',padding:'2px 0 10px',fontStyle:'italic'}}>{results.length} result{results.length!==1?'s':''} — click any to open that section</div>
+            {results.map((item,i)=>(
+              <div key={i} style={{padding:'10px 0',borderBottom:'1px solid var(--border)',cursor:'pointer'}} onClick={()=>{setSearch('');setTab(item.tab);}}>
+                <div style={{fontSize:10,fontWeight:700,color:'var(--rh-crimson)',textTransform:'uppercase',letterSpacing:'0.09em',marginBottom:3}}>{item.label} ›</div>
+                <div style={{fontSize:13,fontWeight:600,color:'var(--rh-navy)',marginBottom:4}} dangerouslySetInnerHTML={{__html:hilite(item.heading)}}/>
+                <div style={{fontSize:12,color:'var(--text-muted)',lineHeight:1.6}} dangerouslySetInnerHTML={{__html:hilite(item.body)}}/>
+              </div>
+            ))}
+          </div>}
 
           {/* ── OVERVIEW ── */}
-          {tab==='overview'&&<>
+          {!showSearch&&tab==='overview'&&<>
             <H>Welcome to LeadFlow</H>
             <P>LeadFlow is Redhawk's internal business development tool — think of it as a private CRM built specifically for how Redhawk works. It runs on a dedicated private AWS server (not anyone's laptop), so it's available 24/7 from anywhere. Access is secured through Tailscale — a private encrypted network — so only authorized Redhawk team members can reach it. No one outside the team can see or access LeadFlow.</P>
             <P>The system has three jobs: <strong>(1)</strong> help you track and advance every sales opportunity through the pipeline, <strong>(2)</strong> automatically find new opportunities every night using AI so your pipeline is always growing, and <strong>(3)</strong> send a formatted report to Pipedrive every Wednesday so Redhawk's CRM stays current.</P>
