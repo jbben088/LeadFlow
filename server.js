@@ -1881,9 +1881,28 @@ Confidence rules:
   const bidKey = item => `${(item.bidName||'').toLowerCase().trim()}|${(item.organization||'').toLowerCase().trim()}`;
   const filteredItems = items.filter(item => !dismissedBidKeys.has(bidKey(item)));
 
+  // Merge SAM.gov live results if API key configured
+  const samKey = (s.samGovApiKey||'').trim();
+  let samItems = [];
+  if (samKey) {
+    try {
+      samItems = await fetchSamGovBids(samKey, 'IT modernization ERP digital transformation cybersecurity', today);
+    } catch(e) { samItems = []; }
+  }
+
+  // Merge: prefer SAM.gov entries, dedupe by solicitation number or name
+  const allItems = [...samItems, ...filteredItems];
+  const seen = new Set();
+  const merged = allItems.filter(item => {
+    const key = (item.bidNumber||item.bidName||'').toLowerCase().trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  }).filter(item => !dismissedBidKeys.has(bidKey(item)));
+
   const del = db.prepare("DELETE FROM research WHERE module='bids'");
   const ins = db.prepare("INSERT INTO research (id, module, data) VALUES (?, 'bids', ?)");
-  const saved = filteredItems.map((item,i) => ({...item, id:`bid-${Date.now()}-${i}`, status:'New'}));
+  const saved = merged.map((item,i) => ({...item, id:`bid-${Date.now()}-${i}`, status:'New'}));
   txn(() => { del.run(); saved.forEach(r => ins.run(r.id, JSON.stringify(r))); });
 
   const ss = getSettings(); ss.lastBidsSearchAt = new Date().toISOString(); saveSettings(ss);
