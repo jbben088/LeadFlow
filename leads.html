@@ -822,27 +822,29 @@ function HelpModal({onClose}) {
             <Step n="1">Click the gear icon at the bottom of the left nav to open <strong>Account & Users</strong>.</Step>
             <Step n="2">Go to the <strong>Users</strong> tab (only visible to Admins).</Step>
             <Step n="3">Enter a username for the new person — keep it simple, like their first name (e.g. "David"). Choose their role (Member for most people). Set a temporary password.</Step>
-            <Step n="4">Click <strong>Add User</strong>. Then send the person the LeadFlow URL, their username, and their temporary password. They can change their password after logging in.</Step>
+            <Step n="4">Click <strong>Add User</strong>. Then send the person the LeadFlow URL, their username, and their temporary password. They can change their password after logging in. They must also have Tailscale installed and connected to access LeadFlow.</Step>
             <Info><strong>Username tip:</strong> Use the same name as their entry in the Team Members list (e.g. Team Member name "David", username "david"). This makes their personal dashboard tab load automatically when they log in.</Info>
             <H2>Removing a User</H2>
             <P>In the Users tab, click <strong>Remove</strong> next to anyone you want to revoke access for. Their login is disabled immediately — if they're currently in the app, their next action will fail and they'll be sent to the login screen. Removing a user does not delete any of their leads, notes, or research items. You cannot remove your own account.</P>
             <H2>Changing Your Password</H2>
             <P>Anyone can change their own password. Click the gear icon → <strong>Change Password</strong>. Enter your current password, then enter your new password twice to confirm. The change takes effect immediately — use the new password on your next login.</P>
+            <H2>My Signature — Personalizing Your Outreach Scripts</H2>
+            <P>Every user can set their own personal signature that automatically appears in all outreach scripts (email, LinkedIn, and phone). Click the gear icon → <strong>My Signature</strong>. Fill in your name, title, company, and email. Phone and LinkedIn URL are optional — if you add them, they'll be included in your signature. A live preview shows exactly how your signature will look. Click <strong>Save Signature</strong> when done. From that point on, any script you open for a lead will use your information, not Blair's.</P>
 
-            <H2>Remote Access — Letting Colleagues In from Anywhere</H2>
-            <P>LeadFlow runs on Blair's laptop, not a cloud server. This is great for privacy and cost, but it means teammates in other locations can't access it without a way to reach Blair's machine over the internet. <strong>Cloudflare Tunnel</strong> solves this — it's a free tool that creates a secure, encrypted link from the internet directly to LeadFlow on the laptop, with no IT involvement or firewall changes needed.</P>
-            <P>Think of it like temporarily giving your laptop a public web address that anyone can visit. The connection is fully encrypted (HTTPS), just like any major website. When you close the tunnel, the address disappears.</P>
-            <H2>Remote Access — How It Works</H2>
-            <Step n="1"><strong>LeadFlow starts automatically.</strong> Every time Blair's laptop boots up, Windows Task Scheduler launches the server and the ngrok tunnel automatically. Nothing to do — just make sure the laptop is on and not sleeping.</Step>
-            <Step n="2"><strong>Share the permanent URL.</strong> Colleagues always use this URL — it never changes:<Code>https://villain-snowbound-busybody.ngrok-free.dev</Code>Send them this URL and their LeadFlow username and password. They open it in any browser (Chrome, Edge, Safari) and log in normally.</Step>
-            <Step n="3"><strong>If the tunnel isn't running</strong> (e.g. after a crash), manually restart it by double-clicking <strong>start-leadflow.bat</strong> in the Claude Leads folder on Blair's laptop.</Step>
-            <Info><strong>The connection is fully encrypted (HTTPS).</strong> Colleagues access a secured link — no difference from visiting any major website. The tunnel automatically reconnects if the network drops briefly.</Info>
-            <Info><strong>The URL is permanent and never changes.</strong> Colleagues bookmark <strong>https://villain-snowbound-busybody.ngrok-free.dev</strong> once and it always works as long as Blair's laptop is on and running. LeadFlow starts automatically at Windows login via Task Scheduler — no manual action needed each day. Just make sure the laptop stays on and doesn't sleep while colleagues need access (Settings → Power → Sleep → When plugged in: Never).</Info>
+            <H2>Remote Access — How Colleagues Connect</H2>
+            <P>LeadFlow runs on a private AWS server — not anyone's laptop — so it's available 24/7 without depending on a computer being on. Access is secured through <strong>Tailscale</strong>, a private encrypted network. Anyone without Tailscale installed cannot reach LeadFlow at all, even if they know the URL. This is the security layer that keeps Redhawk's data completely private.</P>
+            <H2>Getting Connected — New Team Member Setup</H2>
+            <Step n="1"><strong>Install Tailscale.</strong> Download Tailscale from <strong>tailscale.com/download</strong> and install it on your device (Windows, Mac, iPhone, Android — all supported).</Step>
+            <Step n="2"><strong>Accept your invitation.</strong> Blair will send a Tailscale invitation to your email. Click the link and sign in with your Microsoft account (redhawkdigital.ai) or accept the device share (for agr-us.com addresses).</Step>
+            <Step n="3"><strong>Connect to LeadFlow.</strong> Once Tailscale is running and connected, open any browser and go to:<Code>http://100.84.177.46:3031</Code>Log in with your LeadFlow username and password. Bookmark this address — it never changes.</Step>
+            <Info><strong>Tailscale must be running</strong> on your device whenever you want to use LeadFlow. It runs silently in the background on Windows and Mac — you'll see its icon in the system tray. If LeadFlow won't load, check that Tailscale shows "Connected."</Info>
+            <Info><strong>The connection is encrypted end-to-end</strong> via WireGuard (the same technology used by major VPN services). Your traffic between your device and the LeadFlow server is fully private — no one in between can see it.</Info>
 
-            <H2>Your Data & How to Back It Up</H2>
-            <P>All of LeadFlow's data — every lead, note, research item, user account, and setting — is stored in a single file called <strong>leadflow.db</strong> located at:</P>
-            <Code>C:\Users\BlairBass\Claude Leads\leadflow.db</Code>
-            <P>To back it up, simply copy that file to OneDrive, SharePoint, a USB drive, or anywhere else safe. Do this periodically — weekly is a reasonable habit. To restore from a backup, replace the file with the backup copy and restart the LeadFlow server.</P>
+            <H2>Backups — Your Data is Protected</H2>
+            <P>All of LeadFlow's data — every lead, note, research item, user account, signature, and setting — is stored in a database on the AWS server. Automated backups run on two schedules:</P>
+            <Row icon="📅" label="Daily Backup">Every day at 1:00 AM, the database is automatically backed up on the server. The last 14 daily backups are kept at all times.</Row>
+            <Row icon="📦" label="Weekly Full Backup">Every Sunday, a complete backup of the entire LeadFlow installation (code + database) is saved. The last 8 weekly backups are kept.</Row>
+            <P>Backups are stored at <strong>/opt/leadflow/backups/</strong> on the AWS server. To restore from a backup, contact Blair — the database file can be replaced and the service restarted in minutes.</P>
             <Info><strong>Passwords are secure.</strong> User passwords are never stored as plain text — they're run through a one-way encryption process (SHA-256 with a random salt) before being saved. Even if someone accessed the database file directly, they could not read anyone's password. Sessions stay active for 30 days and survive server restarts, so you won't be logged out just because the server was restarted.</Info>
           </>}
 
