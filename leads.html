@@ -388,7 +388,7 @@ function LoginScreen({onLogin, setupRequired}) {
   return (
     <div className="lock-screen">
       <div className="lock-logo"><span className="lf-lead">Lead</span><span className="lf-flow">Flow</span></div>
-      <div className="lock-wordmark">Redhawk Federal Solutions</div>
+      <div className="lock-wordmark">Redhawk Digital Solutions</div>
       <div className="lock-card">
         <div style={{fontSize:40}}>{setupRequired ? '🔑' : '🔐'}</div>
         <h2>{setupRequired ? 'Create Admin Account' : 'Sign In'}</h2>
@@ -466,7 +466,7 @@ function LoadingScreen() {
   return (
     <div className="lock-screen">
       <div className="lock-logo"><span className="lf-lead">Lead</span><span className="lf-flow">Flow</span></div>
-      <div className="lock-wordmark">Redhawk Federal Solutions</div>
+      <div className="lock-wordmark">Redhawk Digital Solutions</div>
       <div style={{color:'rgba(255,255,255,0.55)',fontSize:14,marginTop:8}}>Loading your data…</div>
     </div>
   );
@@ -729,7 +729,7 @@ function HelpModal({onClose}) {
             <H2>Setting Up the Automatic Export</H2>
             <Step n="1">Go to <strong>Maintenance → Export Settings</strong>.</Step>
             <Step n="2">In the <strong>Export Email Recipients</strong> field, enter the email address (or addresses, separated by commas) that should receive the Wednesday export. This is typically the person responsible for maintaining Pipedrive.</Step>
-            <Step n="3">Optionally enter a <strong>Sender Name</strong> — this appears in the email's signature line so the recipient knows who it's from. If you leave it blank it will say "LeadFlow · Redhawk Federal Solutions".</Step>
+            <Step n="3">Optionally enter a <strong>Sender Name</strong> — this appears in the email's signature line so the recipient knows who it's from. If you leave it blank it will say "LeadFlow · Redhawk Digital Solutions".</Step>
             <Step n="4">Save settings. From that point on, every Wednesday at 3:00 PM LeadFlow generates the CSV automatically and emails it. You don't need to do anything.</Step>
             <Note><strong>Technical requirement:</strong> Microsoft Outlook must be installed and signed in on the laptop running LeadFlow. LeadFlow uses Outlook to send the email, so if Outlook isn't open or signed in, the automatic email won't go out — though you can still do a manual download export.</Note>
             <H2>Running an Export Manually</H2>
@@ -768,7 +768,7 @@ function HelpModal({onClose}) {
             <P>If you have a list of prospects from an outside source — a LinkedIn export, a conference attendee list, or a Claude research session — you can load it directly into LeadFlow here without manually entering each one. The file needs to be in JSON format (LeadFlow can tell you the exact format if needed). Before importing, choose which module to load into (Contacts Research or ERP Research) and which team member should be the owner. Existing items are never duplicated — the import only adds records that aren't already in the database.</P>
             <H2>📤 Export Settings — Controlling the Wednesday Email</H2>
             <Row icon="📧" label="Recipients">The email address(es) that receive the automatic Wednesday 3 PM export. Separate multiple addresses with commas. This is typically the person who manages Pipedrive imports.</Row>
-            <Row icon="✍" label="Sender Name">The name that appears in the email signature so the recipient knows who sent it. Leave blank to use the default "LeadFlow · Redhawk Federal Solutions".</Row>
+            <Row icon="✍" label="Sender Name">The name that appears in the email signature so the recipient knows who sent it. Leave blank to use the default "LeadFlow · Redhawk Digital Solutions".</Row>
             <Row icon="📅" label="Last Export">Shows exactly when the last export ran. Only leads created or changed after this date will appear in the next export — this is how the incremental export logic works.</Row>
             <Row icon="📤" label="Export Now">Downloads a CSV of all changes since the last export right now, without sending any email. Use this for an ad-hoc Pipedrive import or to check what's in the next scheduled export.</Row>
             <H2>🤖 Research AI — Connecting the Intelligence Engine</H2>
@@ -2725,8 +2725,8 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
             </div>
             <div className="form-group">
               <label>SENDER NAME</label>
-              <input style={{maxWidth:360}} placeholder="Blair Bass, Redhawk Federal Solutions" value={settings.exportSenderName||''} onChange={e=>setSettings(s=>({...s,exportSenderName:e.target.value}))}/>
-              <div style={{fontSize:11,color:'var(--text-muted)',marginTop:4}}>Appears in the email signature. Defaults to "LeadFlow · Redhawk Federal Solutions" if blank.</div>
+              <input style={{maxWidth:360}} placeholder="Blair Bass, Redhawk Digital Solutions" value={settings.exportSenderName||''} onChange={e=>setSettings(s=>({...s,exportSenderName:e.target.value}))}/>
+              <div style={{fontSize:11,color:'var(--text-muted)',marginTop:4}}>Appears in the email signature. Defaults to "LeadFlow · Redhawk Digital Solutions" if blank.</div>
             </div>
             <div className="form-group">
               <label>LAST EXPORT</label>
@@ -3471,7 +3471,7 @@ function App() {
       {/* HEADER */}
       <div className="app-header">
         <div className="wordmark"><span className="wm-lead">Lead</span><span className="wm-flow">Flow</span></div>
-        <span className="wordmark-sub">Redhawk Federal Solutions</span>
+        <span className="wordmark-sub">Redhawk Digital Solutions</span>
         {activeTab==='leads'&&totalValue>0&&<span className="pipeline-val" style={{marginLeft:8}}>Pipeline: {fmtCurrency(totalValue)}</span>}
         <div className="header-right">
           {savedMsg&&<span className="save-indicator">✓ Saved</span>}
