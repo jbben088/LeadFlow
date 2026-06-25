@@ -987,13 +987,15 @@ function LeadModal({lead, onSave, onClose}) {
 }
 
 // ─── ACTIVITY MODAL ───────────────────────────────────────────────────────────
-function ActivityModal({onSave, onClose}) {
-  const [form, setForm] = useState({type:'call',subject:'',dueDate:'',note:''});
+function ActivityModal({onSave, onClose, initial}) {
+  const defaultDate = new Date().toISOString().slice(0,16);
+  const [form, setForm] = useState(initial || {type:'call',subject:'',dueDate:defaultDate,note:'',followUpDate:''});
   const set = k => e => setForm(f=>({...f,[k]:e.target.value}));
+  const isEdit = !!initial;
   return (
     <div className="modal-overlay" onClick={e=>e.target===e.currentTarget&&onClose()}>
       <div className="modal">
-        <div className="modal-header"><h2>Log Activity</h2><button className="modal-close" onClick={onClose}>×</button></div>
+        <div className="modal-header"><h2>{isEdit?'Edit Activity':'Log Activity'}</h2><button className="modal-close" onClick={onClose}>×</button></div>
         <div className="modal-body">
           <div className="form-group">
             <label>ACTIVITY TYPE</label>
@@ -1003,13 +1005,14 @@ function ActivityModal({onSave, onClose}) {
               ))}
             </div>
           </div>
-          <div className="form-group"><label>SUBJECT *</label><input placeholder="e.g. Discovery call with CIO" value={form.subject} onChange={set('subject')} autoFocus /></div>
-          <div className="form-group"><label>SCHEDULED DATE / TIME</label><input type="datetime-local" value={form.dueDate} onChange={set('dueDate')} /></div>
+          <div className="form-group"><label>SUBJECT *</label><input placeholder="e.g. Sent LinkedIn message to CIO" value={form.subject} onChange={set('subject')} autoFocus /></div>
+          <div className="form-group"><label>ACTIVITY DATE — when this happened</label><input type="datetime-local" value={form.dueDate} onChange={set('dueDate')} /></div>
+          <div className="form-group"><label>FOLLOW-UP DATE (optional) — updates lead's follow-up reminder</label><input type="date" value={form.followUpDate||''} onChange={set('followUpDate')} /></div>
           <div className="form-group"><label>NOTES / OUTCOME</label><textarea placeholder="Key outcomes, next steps…" value={form.note} onChange={set('note')} /></div>
         </div>
         <div className="modal-footer">
           <button className="btn btn-ghost" onClick={onClose}>Cancel</button>
-          <button className="btn btn-primary" disabled={!form.subject.trim()} onClick={()=>onSave(form)}>Log Activity</button>
+          <button className="btn btn-primary" disabled={!form.subject.trim()} onClick={()=>onSave(form)}>{isEdit?'Save Changes':'Log Activity'}</button>
         </div>
       </div>
     </div>
