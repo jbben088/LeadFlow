@@ -636,17 +636,6 @@ function HelpModal({onClose}) {
     </div>
   );
 
-  const q = search.trim().toLowerCase();
-  const results = q.length > 1
-    ? HELP_INDEX.filter(item => item.heading.toLowerCase().includes(q) || item.body.toLowerCase().includes(q))
-    : [];
-
-  const hilite = (text) => {
-    if (!q || q.length < 2) return text;
-    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    return text.replace(new RegExp(escaped, 'gi'), m => '<mark style="background:#fef3c7;color:#92400e;padding:0 2px;border-radius:2px">' + m + '</mark>');
-  };
-
   const tabs = [
     {id:'overview',  label:'Overview'},
     {id:'dashboard', label:'Dashboard'},
