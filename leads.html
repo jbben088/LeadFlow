@@ -3743,7 +3743,7 @@ function App() {
               </div>
             )}
           </div>
-          {selected&&<SidePanel lead={selected} onClose={()=>setSelected(null)} onUpdate={updateLead} onDelete={deleteLead} onAdvanceStage={advanceStage} token={token}/>}
+          {selected&&<SidePanel lead={selected} onClose={()=>setSelected(null)} onUpdate={updateLead} onDelete={deleteLead} onAdvanceStage={advanceStage} token={token} currentUser={currentUser}/>}
         </div>
         {showModal&&<LeadModal onSave={addLead} onClose={()=>setShowModal(false)}/>}
       </>}
