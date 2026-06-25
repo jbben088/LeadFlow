@@ -1,4 +1,4 @@
-const http   = require('http');
+﻿const http   = require('http');
 const https  = require('https');
 const fs     = require('fs');
 const path   = require('path');
@@ -699,6 +699,29 @@ function fetchSamGovBids(apiKey, keywords, today) {
   });
 }
 
+// Robust JSON array extractor for AI responses — handles markdown fences, trailing commas, raw newlines in strings
+function parseAIJson(text) {
+  // Strip markdown code fences
+  let s = text.replace(/```json\s*/gi,'').replace(/```\s*/g,'').trim();
+  // Find the outermost JSON array
+  const start = s.indexOf('[');
+  const end   = s.lastIndexOf(']');
+  if (start === -1 || end === -1 || end < start) return null;
+  s = s.slice(start, end + 1);
+  // First attempt — clean input
+  try { const r = JSON.parse(s); if (Array.isArray(r)) return r; } catch(_) {}
+  // Second attempt — remove trailing commas before } or ]
+  try { const r = JSON.parse(s.replace(/,(\s*[}\]])/g,'$1')); if (Array.isArray(r)) return r; } catch(_) {}
+  // Third attempt — escape unescaped newlines inside string values
+  try {
+    const fixed = s.replace(/"(?:[^"\\]|\\.)*"/gs, m =>
+      m.replace(/\n/g,'\\n').replace(/\r/g,'\\r').replace(/\t/g,'\\t')
+    );
+    const r = JSON.parse(fixed); if (Array.isArray(r)) return r;
+  } catch(_) {}
+  return null;
+}
+
 // Fetch Google News RSS for a query; returns array of {title, desc} or []
 function fetchNewsRSS(query) {
   return new Promise(resolve => {
@@ -1202,11 +1225,11 @@ opportunityScore is 1–10 (integer). Only include verifiable, real companies. Q
   if (!match) { console.error('[research] No JSON array in response'); return { added: 0, error: 'No JSON returned' }; }
 
   let items;
-  try {
-    const cleaned = match[0].replace(/[ -]/g, c => c==='\n'||c==='\r'||c==='\t'?c:'');
-    items = JSON.parse(cleaned);
-  } catch(e) { console.error('[research] JSON parse error:', e.message); return { added: 0, error: 'JSON parse error — try again' }; }
+  try { items = JSON.parse(match[0]); } catch(e) { console.error('[research] JSON parse error:', e.message); return { added: 0, error: 'JSON parse error — try again' }; }
   if (!Array.isArray(items)) return { added: 0, error: 'Response was not an array' };
+
+
+
 
   // Apollo enrichment — find real contact data for each company
   const apolloKey = (settings.apolloApiKey || '').trim();
@@ -1412,7 +1435,7 @@ Return ONLY a JSON array (no other text). Each item must have exactly these fiel
 
 opportunityScore is 1–10 integer. Only include real, verifiable people. Quality matters — if you are not confident someone is a genuine opportunity, exclude them.`;
 
-  console.log(`[contacts] Calling Anthropic API for contacts research…`);
+    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 16000);
   let response;
   try {
     response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 8192);
@@ -1637,7 +1660,7 @@ opportunityScore is 1–10 (integer). Be thorough — these are specifically tar
   console.log(`[company] Calling Anthropic API for ${targetCompanies.length} targets…`);
   let response;
   try {
-    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 8192);
+    response = await callAnthropicAPI(apiKey, [{ role: 'user', content: prompt }], 16000);
   } catch(e) {
     console.error('[company] API call failed:', e.message);
     return { added: 0, error: e.message };
