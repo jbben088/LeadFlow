@@ -867,6 +867,12 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
 
   const flash = (text,ok=true) => { setMsg({text,ok}); setTimeout(()=>setMsg({text:'',ok:true}),3000); };
 
+  const saveSig = async () => {
+    const d = await apiFetch('/api/signature','POST',{signature:sig},token);
+    if(d.ok){ flash('Signature saved.'); if(onSignatureUpdate) onSignatureUpdate(sig); }
+    else flash('Failed to save signature',false);
+  };
+
   const addUser = async () => {
     if(!newUser.username.trim()||!newUser.password) return;
     const d=await apiFetch('/api/users','POST',newUser,token);
