@@ -796,7 +796,7 @@ function HelpModal({onClose}) {
           </>}
 
           {/* ── AI RESEARCH ── */}
-          {tab==='ai'&&<>
+          {!showSearch&&tab==='ai'&&<>
             <H>AI Research & Contact Enrichment — How the Nightly Jobs Work</H>
             <P>This is the engine behind Research Intelligence. Once configured, it runs completely on its own — no one needs to do anything for new prospects to appear each morning. Understanding how it works helps you get the most out of it and troubleshoot if something looks off.</P>
             <H2>What Happens Every Night</H2>
