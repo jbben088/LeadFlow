@@ -2479,6 +2479,11 @@ function MaintenanceModule({settings, setSettings, onImportResearch, onImportERP
               <div style={{fontSize:11,color:'var(--text-muted)',marginTop:4}}>Optional. When set, each company found by Claude is automatically enriched with a real contact name, email, phone, and LinkedIn URL from Apollo.io. Get a key at <strong>app.apollo.io → Settings → Integrations → API</strong>.</div>
             </div>
             <div className="form-group">
+              <label>SAM.GOV API KEY</label>
+              <input type="password" placeholder="Get a free key at sam.gov/content/dcat" value={settings.samGovApiKey||''} onChange={e=>setSettings(s=>({...s,samGovApiKey:e.target.value.trim()}))}/>
+              <div style={{fontSize:11,color:'var(--text-muted)',marginTop:4}}>Free API key from SAM.gov. Enables live federal solicitation data with real contracting officer contacts. Register at <strong>sam.gov → Data Services → API</strong> — key arrives by email within minutes.</div>
+            </div>
+            <div className="form-group">
               <label>MONTHLY SPEND LIMIT (USD)</label>
               <div style={{display:'flex',alignItems:'center',gap:8}}>
                 <span style={{fontSize:14,fontWeight:600,color:'var(--text-muted)'}}>$</span>
