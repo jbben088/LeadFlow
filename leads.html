@@ -697,8 +697,8 @@ function HelpModal({onClose}) {
               {results.map((item,i)=>(
                 <div key={i} style={{padding:'10px 0',borderBottom:'1px solid var(--border)',cursor:'pointer'}} onClick={()=>{setSearch('');setTab(item.tab);}}>
                   <div style={{fontSize:10,fontWeight:700,color:'var(--rh-crimson)',textTransform:'uppercase',letterSpacing:'0.09em',marginBottom:3}}>{item.label} ›</div>
-                  <div style={{fontSize:13,fontWeight:600,color:'var(--rh-navy)',marginBottom:4}}><Highlight text={item.heading}/></div>
-                  <div style={{fontSize:12,color:'var(--text-muted)',lineHeight:1.6}}><Highlight text={item.body}/></div>
+                  <div style={{fontSize:13,fontWeight:600,color:'var(--rh-navy)',marginBottom:4}} dangerouslySetInnerHTML={{__html:hilite(item.heading)}}/>
+                  <div style={{fontSize:12,color:'var(--text-muted)',lineHeight:1.6}} dangerouslySetInnerHTML={{__html:hilite(item.body)}}/>
                 </div>
               ))}
             </div>
