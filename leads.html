@@ -641,14 +641,10 @@ function HelpModal({onClose}) {
     ? HELP_INDEX.filter(item => item.heading.toLowerCase().includes(q) || item.body.toLowerCase().includes(q))
     : [];
 
-  const Highlight = ({text}) => {
+  const hilite = (text) => {
     if (!q || q.length < 2) return text;
-    const re = new RegExp(`(${q.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')})`, 'gi');
-    const parts = text.split(re);
-    return parts.map((p,i) => p.toLowerCase()===q
-      ? <mark key={i} style={{background:'#fef3c7',color:'#92400e',padding:'0 2px',borderRadius:2}}>{p}</mark>
-      : p
-    );
+    const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(new RegExp(escaped, 'gi'), m => '<mark style="background:#fef3c7;color:#92400e;padding:0 2px;border-radius:2px">' + m + '</mark>');
   };
 
   const tabs = [
