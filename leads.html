@@ -823,7 +823,7 @@ function HelpModal({onClose}) {
           </>}
 
           {/* ── EXPORT ── */}
-          {tab==='export'&&<>
+          {!showSearch&&tab==='export'&&<>
             <H>Pipedrive Export — Keeping Redhawk's CRM in Sync</H>
             <P>LeadFlow is Redhawk's working system — where the day-to-day BD activity happens. Pipedrive is the company-wide CRM. The export feature bridges the two: every Wednesday at 3:00 PM, LeadFlow automatically emails a file of all new and updated leads to whoever you designate. That file can be imported directly into Pipedrive in a few clicks.</P>
             <P>The key design decision here is <strong>incremental exports</strong>. LeadFlow doesn't send every lead every week — only leads that are new or have changed since the last export. This keeps Pipedrive imports clean and avoids creating duplicates.</P>
