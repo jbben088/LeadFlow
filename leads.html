@@ -731,7 +731,7 @@ function HelpModal({onClose}) {
           </>}
 
           {/* ── ACTIVE LEADS ── */}
-          {tab==='leads'&&<>
+          {!showSearch&&tab==='leads'&&<>
             <H>Active Leads — Your Sales Pipeline</H>
             <P>Active Leads is where you manage every company or person Redhawk is actively trying to win business with. Every entry here is a real opportunity you're working — from the moment you first identify a target all the way to closing the deal.</P>
             <H2>The Seven Pipeline Stages</H2>
