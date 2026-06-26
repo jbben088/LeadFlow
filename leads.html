@@ -1007,7 +1007,7 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
                   <span className={`role-badge ${u.role==='admin'?'role-admin':'role-member'}`}>{u.role}</span>
                   {u.username===currentUser.username
                     ? <span style={{fontSize:11,color:'var(--text-muted)'}}>you</span>
-                    : <button className="btn btn-ghost btn-sm" style={{color:'var(--danger)',borderColor:'var(--danger)'}} onClick={()=>removeUser(u.username)}>Remove</button>}
+                    : <><button className="btn btn-ghost btn-sm" style={{color:'var(--rh-crimson)',borderColor:'var(--rh-crimson)'}} onClick={()=>resetUserPassword(u.username)}>Reset Pwd</button><button className="btn btn-ghost btn-sm" style={{color:'var(--danger)',borderColor:'var(--danger)'}} onClick={()=>removeUser(u.username)}>Remove</button></>}
                 </div>
               ))}
               {users.length===0&&<div style={{color:'var(--text-muted)',fontSize:13}}>No users yet.</div>}
