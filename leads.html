@@ -972,6 +972,13 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
     const d=await apiFetch('/api/users','DELETE',{username},token);
     if(d.ok) setUsers(u=>u.filter(x=>x.username!==username)); else flash(d.error||'Failed',false);
   };
+  const resetUserPassword = async (username) => {
+    const np = prompt(`Set a new temporary password for "${username}":`);
+    if(!np) return;
+    if(np.length<4){ flash('Password must be at least 4 characters',false); return; }
+    const d=await apiFetch('/api/reset-password','POST',{username,newPassword:np},token);
+    if(d.ok) flash(`Password reset for ${username}.`); else flash(d.error||'Failed',false);
+  };
   const changePassword = async () => {
     if(pwd.next!==pwd.confirm){ flash('New passwords do not match',false); return; }
     if(pwd.next.length<4){ flash('Password must be at least 4 characters',false); return; }
