@@ -2,7 +2,7 @@
 # Run after any code change to push updates to the server
 # Claude runs this automatically after editing leads.html or server.js
 
-$ip  = "107.20.184.249"
+$ip  = "3.218.60.164"
 $key = "C:\Users\BlairBass\.ssh\leadflow.pem"
 $src = "C:\Users\BlairBass\Claude Leads"
 
