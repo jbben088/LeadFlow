@@ -26,11 +26,12 @@ const fs = require('fs');
 const path = require('path');
 const { DatabaseSync } = require('node:sqlite');
 const { templateEmail, attachDraft } = require('./followup-email');
+const { ownerForUser } = require('./lead-owner');
 
 const DB_PATH = process.env.LEADFLOW_DB_PATH || path.join(__dirname, 'leadflow.db');
 const SCAN_DIR = process.env.LEADFLOW_SCAN_DIR || path.join(__dirname, 'card-scans');
 const EDITABLE = { name: 'name', title: 'title', company: 'org', org: 'org', email: 'email', phone: 'phone', mobile: 'mobile',
-  address: 'address', website: 'website', linkedIn: 'linkedIn', whereMet: 'whereMet' };
+  address: 'address', website: 'website', linkedIn: 'linkedIn', whereMet: 'whereMet', owner: 'owner' };
 const REVIEWER = 'card-review (Claude Code)';
 
 const die = (msg, code = 1) => { process.stderr.write(msg + '\n'); process.exit(code); };
@@ -48,10 +49,13 @@ function getLead(id) {
 const saveLead = d => db.prepare('UPDATE leads SET data=? WHERE id=?').run(JSON.stringify(d), d.id);
 const photoPath = d => d.cardImage ? path.join(SCAN_DIR, d.cardImage) : null;
 
+// Who scanned the card: stored on newer scans; older ones only say "…scan by <login>." in the first note.
+const scannedBy = d => d.createdBy || (d.notes && d.notes[0] && (/by (\S+)\.$/.exec(d.notes[0].text) || [])[1]) || '';
+
 function summary(d) {
   const photo = photoPath(d);
   return {
-    id: d.id, createdAt: d.createdAt, createdBy: (d.notes && d.notes[0] && (/by (\S+)\.$/.exec(d.notes[0].text) || [])[1]) || '',
+    id: d.id, createdAt: d.createdAt, createdBy: scannedBy(d), owner: d.owner || '',
     photo, photoExists: !!(photo && fs.existsSync(photo)),
     fields: { name: d.name || '', title: d.title || '', company: d.org || '', email: d.email || '', phone: d.phone || '', mobile: d.mobile || '',
       address: d.address || '', website: d.website || '', linkedIn: d.linkedIn || '' },
@@ -73,6 +77,7 @@ function backup() {
 function markDone(d, nowIso) {
   d.cardReviewPending = false;
   d.cardReviewedAt = nowIso;
+  if (!d.owner && !d.assignedTo) d.owner = ownerForUser(db, scannedBy(d));   // the person who scanned it
   d.labels = (d.labels || []).filter(l => l !== 'card-review');
   if (d.followUpEmail) delete d.followUpEmail.awaitingReview;
 }

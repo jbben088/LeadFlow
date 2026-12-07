@@ -327,6 +327,10 @@ const RESEARCH_SEED = [
   {id:'res-008',contactName:'Sandra Wu',company:'Databridge Analytics',title:'CEO',linkedInUrl:'',sector:'Commercial',industry:'Technology',companySize:'SMB (50–500)',opportunityScore:5,recommendedServiceLine:'AI & Integration (CDX)',currentPlatform:'AWS',signals:['Funding / M&A'],painPoints:'Acquired by PE firm 3 months ago. New PE owner pushing platform consolidation and data interoperability roadmap. Multiple AWS microservices with no unified API layer.',researchedAt:'2026-06-03',source:'Web Research',status:'Reviewed',promotedLeadId:null,notes:'',owner:'Blair',assignedTo:'Blair'},
 ];
 
+// Each user's Daily Briefing is a private Claude artifact; its link is stored in that user's own
+// profile record (users.signature JSON → briefingUrl), which /api/signature only returns to that user.
+const BRIEFING_RE = /^https:\/\/claude\.ai\/[^\s"'<>]+$/;
+
 // ─── API ──────────────────────────────────────────────────────────────────────
 const apiFetch = (url, method='GET', payload=null, token=null) => {
   const headers = {'Content-Type':'application/json'};
@@ -942,7 +946,7 @@ function HelpModal({onClose}) {
 }
 
 // ─── USER MANAGEMENT MODAL ────────────────────────────────────────────────────
-function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
+function UserManagementModal({token, currentUser, onClose, onSignatureUpdate, teamMembers=[]}) {
   const [users, setUsers]   = useState([]);
   const [tab, setTab]       = useState(currentUser.role==='admin'?'users':'password');
   const [newUser, setNewUser] = useState({username:'',password:'',role:'member'});
@@ -959,6 +963,15 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
     const d = await apiFetch('/api/signature','POST',{signature:sig},token);
     if(d.ok){ flash('Signature saved.'); if(onSignatureUpdate) onSignatureUpdate(sig); }
     else flash('Failed to save signature',false);
+  };
+  // Daily Briefing link: stored in the same per-user record as the signature.
+  const saveBriefing = async () => {
+    const url = (sig.briefingUrl||'').trim();
+    if(url && !BRIEFING_RE.test(url)){ flash('The link must start with https://claude.ai/',false); return; }
+    const next = {...sig, briefingUrl:url};
+    const d = await apiFetch('/api/signature','POST',{signature:next},token);
+    if(d.ok){ setSig(next); flash(url?'Daily Briefing link saved.':'Daily Briefing link removed.'); if(onSignatureUpdate) onSignatureUpdate(next); }
+    else flash('Failed to save the link',false);
   };
 
   const addUser = async () => {
@@ -994,6 +1007,7 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
         <div style={{display:'flex',borderBottom:'1px solid var(--border)'}}>
           {currentUser.role==='admin'&&<div className={`panel-tab${tab==='users'?' active':''}`} onClick={()=>setTab('users')}>Users</div>}
           <div className={`panel-tab${tab==='signature'?' active':''}`} onClick={()=>setTab('signature')}>My Signature</div>
+          <div className={`panel-tab${tab==='briefing'?' active':''}`} onClick={()=>setTab('briefing')}>Daily Briefing</div>
           <div className={`panel-tab${tab==='password'?' active':''}`} onClick={()=>setTab('password')}>Change Password</div>
         </div>
         <div className="modal-body">
@@ -1030,11 +1044,18 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
             <div className="form-group"><label>COMPANY</label><input placeholder="Redhawk Digital Solutions" value={sig.company} onChange={e=>setSig(s=>({...s,company:e.target.value}))} /></div>
             <div className="form-group"><label>EMAIL</label><input placeholder="bbass@redhawkdigital.ai" value={sig.email} onChange={e=>setSig(s=>({...s,email:e.target.value}))} /></div>
             <div className="form-group"><label>PHONE (optional)</label><input placeholder="555-555-5555" value={sig.phone} onChange={e=>setSig(s=>({...s,phone:e.target.value}))} /></div>
+            <div className="form-group"><label>TEAM MEMBER (lead owner name)</label><select value={sig.teamMember||''} onChange={e=>setSig(s=>({...s,teamMember:e.target.value}))}><option value="">— Match my first name —</option>{teamMembers.map(m=><option key={m}>{m}</option>)}</select></div>
             <div className="form-group"><label>LINKEDIN URL (optional)</label><input placeholder="linkedin.com/in/yourprofile" value={sig.linkedin} onChange={e=>setSig(s=>({...s,linkedin:e.target.value}))} /></div>
             <div style={{background:'var(--bg)',borderRadius:'var(--radius)',padding:'10px 12px',fontSize:12,color:'var(--text-muted)',fontFamily:'monospace',whiteSpace:'pre-wrap',marginTop:4}}>
               {[sig.name,sig.title,sig.company,sig.email,sig.phone,sig.linkedin].filter(Boolean).join('\n')||'— preview will appear here —'}
             </div>
             <button className="btn btn-primary btn-sm" style={{marginTop:4}} onClick={saveSig}>Save Signature</button>
+          </>}
+          {tab==='briefing'&&<>
+            <div style={{fontSize:13,color:'var(--text-muted)',marginBottom:4}}>Your Daily Briefing is a private Claude page built from your own Outlook. Paste its link here and it appears as <strong>📰 Daily Briefing</strong> under your name in the left menu, opening in a new tab. Only you see your link.</div>
+            <div className="form-group"><label>BRIEFING LINK</label><input placeholder="https://claude.ai/artifact/…" value={sig.briefingUrl||''} onChange={e=>setSig(s=>({...s,briefingUrl:e.target.value}))} /></div>
+            <div style={{fontSize:12,color:'var(--text-muted)'}}>Must start with https://claude.ai/. Leave empty and save to remove it.</div>
+            <button className="btn btn-primary btn-sm" style={{marginTop:4}} onClick={saveBriefing}>Save Link</button>
           </>}
 
           {tab==='password'&&<>
@@ -1052,8 +1073,8 @@ function UserManagementModal({token, currentUser, onClose, onSignatureUpdate}) {
 }
 
 // ─── LEAD MODAL ───────────────────────────────────────────────────────────────
-function LeadModal({lead, onSave, onClose}) {
-  const blank={name:'',org:'',email:'',phone:'',linkedIn:'',stage:'Target',source:'LinkedIn',sector:'Commercial',value:'',serviceLine:'',platform:'',industry:'',companySize:'',painPoint:'',connectionStrength:'Cold — no prior contact',nextAction:'',followUpDate:'',closeDate:'',labels:[]};
+function LeadModal({lead, onSave, onClose, teamMembers=[], defaultOwner=''}) {
+  const blank={owner:defaultOwner,name:'',org:'',email:'',phone:'',linkedIn:'',stage:'Target',source:'LinkedIn',sector:'Commercial',value:'',serviceLine:'',platform:'',industry:'',companySize:'',painPoint:'',connectionStrength:'Cold — no prior contact',nextAction:'',followUpDate:'',closeDate:'',labels:[]};
   const [form, setForm] = useState({...blank,...lead});
   const set = k => e => setForm(f=>({...f,[k]:e.target.value}));
   const toggleLabel = id => setForm(f=>({...f,labels:f.labels.includes(id)?f.labels.filter(x=>x!==id):[...f.labels,id]}));
@@ -1088,6 +1109,10 @@ function LeadModal({lead, onSave, onClose}) {
           <div className="form-row">
             <div className="form-group"><label>STAGE</label><select value={form.stage} onChange={set('stage')}>{STAGES.map(s=><option key={s}>{s}</option>)}</select></div>
             <div className="form-group"><label>SECTOR</label><select value={form.sector||'Commercial'} onChange={set('sector')}><option>Commercial</option><option>Federal</option></select></div>
+          </div>
+          <div className="form-row">
+            <div className="form-group"><label>OWNER</label><select value={form.owner||''} onChange={set('owner')}><option value="">— Unassigned —</option>{[...new Set([...teamMembers,...(form.owner?[form.owner]:[])])].map(m=><option key={m}>{m}</option>)}</select></div>
+            <div className="form-group"/>
           </div>
           <div className="form-row">
             <div className="form-group"><label>SOURCE</label><select value={form.source} onChange={set('source')}>{SOURCES.map(s=><option key={s}>{s}</option>)}</select></div><div className="form-group"><label>WHERE MET</label><input value={form.whereMet||''} onChange={set('whereMet')} placeholder="Event or place you met" /></div>
@@ -1162,7 +1187,7 @@ function ActivityModal({onSave, onClose, initial}) {
 }
 
 // ─── SIDE PANEL ───────────────────────────────────────────────────────────────
-function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token, currentUser}) {
+function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token, currentUser, teamMembers=[]}) {
   const [tab, setTab]           = useState('info');
   const [noteText, setNoteText] = useState('');
   const [showScript, setShowScript] = useState(false);
@@ -1276,6 +1301,7 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token, cu
               <span className="info-label">LinkedIn</span><span className="info-value">{lead.linkedIn?<a href={lead.linkedIn.startsWith('http')?lead.linkedIn:'https://'+lead.linkedIn} target="_blank" rel="noreferrer">View Profile ↗</a>:'—'}</span>
               <span className="info-label">Connection</span><span className="info-value" style={{fontSize:12}}>{lead.connectionStrength||'—'}</span>
               <span className="info-label">Source</span><span className="info-value"><span className="source-badge">{lead.source}</span></span>
+              <span className="info-label">Owner</span><span className="info-value">{lead.owner||lead.assignedTo||<span style={{color:'var(--text-muted)'}}>Unassigned</span>}</span>
               {lead.whereMet&&(<><span className="info-label">Where Met</span><span className="info-value">{lead.whereMet}</span></>)}
               {lead.cardImage&&(<><span className="info-label">Business Card</span><span className="info-value"><a href="#" onClick={async e=>{e.preventDefault();const w=window.open('','_blank');const r=await fetch('/api/card-image?file='+encodeURIComponent(lead.cardImage),{headers:{'x-session-token':sessionStorage.getItem('lf_token')||''}});if(!r.ok){w&&w.close();alert('Card photo not found.');return;}const u=URL.createObjectURL(await r.blob());if(w)w.location=u;else window.open(u,'_blank');}}>View photo ↗</a></span></>)}
               <span className="info-label">Added</span><span className="info-value">{fmtDate(lead.createdAt)}</span>
@@ -1324,7 +1350,7 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token, cu
       </div>
       {showActModal&&<ActivityModal onSave={addActivity} onClose={()=>setShowActModal(false)}/>}
       {editingAct&&<ActivityModal initial={editingAct} onSave={saveEditAct} onClose={()=>setEditingAct(null)}/>}
-      {showEditModal&&<LeadModal lead={lead} onSave={u=>{onUpdate({...lead,...u});setShowEditModal(false);}} onClose={()=>setShowEditModal(false)}/>}
+      {showEditModal&&<LeadModal lead={lead} teamMembers={teamMembers} onSave={u=>{onUpdate({...lead,...u});setShowEditModal(false);}} onClose={()=>setShowEditModal(false)}/>}
       {showScript&&<ScriptModal lead={lead} onClose={()=>setShowScript(false)} onUpdate={onUpdate} token={token} currentUser={currentUser}/>}
     </>
   );
@@ -3484,6 +3510,23 @@ function App() {
   const [sort, setSort]                 = useState({key:'followUpDate',dir:'asc'});
   const [showModal, setShowModal]       = useState(false);
   const [showUsers, setShowUsers]       = useState(false);
+  const [briefingUrl, setBriefingUrl]   = useState(null);   // null = not loaded yet; '' = not set up
+  const [myProfile, setMyProfile]       = useState({});     // this login's own users.signature record
+  useEffect(()=>{
+    if(!token){ setBriefingUrl(null); setMyProfile({}); return; }
+    apiFetch('/api/signature','GET',null,token).then(d=>{ const p=(d&&d.ok&&d.signature)||{}; setMyProfile(p); setBriefingUrl(p.briefingUrl||''); }).catch(()=>{});
+  },[token]);
+  // Lead ownership uses the team-member names (Blair, David…) that Research and the Dashboard use.
+  // Which one is "me": the Team Member saved in My Signature, else the signature's first name,
+  // else the login name.
+  const myMember = useMemo(()=>{
+    const tm = settings.teamMembers || DEFAULT_SETTINGS.teamMembers;
+    const find = v => v ? tm.find(m=>m.toLowerCase()===String(v).toLowerCase()) : undefined;
+    const user = currentUser?.username || '';
+    return find(myProfile.teamMember) || find((myProfile.name||'').trim().split(/\s+/)[0]) || find(user) || find(user.split('@')[0]) || '';
+  },[settings, myProfile, currentUser]);
+  const [filterOwner, setFilterOwner]   = useState(()=>localStorage.getItem('lf_lead_owner_filter')||'');
+  useEffect(()=>{ localStorage.setItem('lf_lead_owner_filter', filterOwner); },[filterOwner]);
   const [showHelp, setShowHelp]         = useState(false);
   const [checkedIds, setCheckedIds]     = useState(new Set());
   const [savedMsg, setSavedMsg]         = useState(false);
@@ -3633,6 +3676,7 @@ function App() {
     if(filterLabel)  out=out.filter(l=>l.labels.includes(filterLabel));
     if(filterSource) out=out.filter(l=>l.source===filterSource);
     if(filterSector) out=out.filter(l=>l.sector===filterSector);
+    if(filterOwner){ const who = filterOwner==='__me' ? myMember : filterOwner; out=out.filter(l=>(l.owner||l.assignedTo||'')===(who==='__none'?'':who)); }
     return [...out].sort((a,b)=>{
       let av=a[sort.key],bv=b[sort.key];
       const nil=sort.dir==='asc'?'￿':'';
@@ -3640,14 +3684,14 @@ function App() {
       if(typeof av==='string') return sort.dir==='asc'?av.localeCompare(bv):bv.localeCompare(av);
       return sort.dir==='asc'?av-bv:bv-av;
     });
-  },[leads,search,filterStage,filterLabel,filterSource,filterSector,sort]);
+  },[leads,search,filterStage,filterLabel,filterSource,filterSector,filterOwner,myMember,sort]);
 
   const totalValue  = filtered.reduce((s,l)=>s+(l.value||0),0);
   const allChecked  = filtered.length>0&&filtered.every(l=>checkedIds.has(l.id));
   const toggleAll   = ()=>allChecked?setCheckedIds(new Set()):setCheckedIds(new Set(filtered.map(l=>l.id)));
   const toggleCheck = id=>setCheckedIds(s=>{const n=new Set(s);n.has(id)?n.delete(id):n.add(id);return n;});
   const SI = ({k})=><span className={`sort-icon${sort.key===k?' sort-active':''}`}>{sort.key===k?(sort.dir==='asc'?'▲':'▼'):'⇅'}</span>;
-  const hasFilters  = filterStage||filterLabel||filterSource||filterSector;
+  const hasFilters  = filterStage||filterLabel||filterSource||filterSector||filterOwner;
 
   // ── Render gates ──
   if(!token) return <LoginScreen onLogin={handleLogin} setupRequired={setupRequired}/>;
@@ -3703,6 +3747,10 @@ function App() {
             <div style={{fontSize:11,color:'rgba(255,255,255,0.38)',fontWeight:300,letterSpacing:'0.08em',textTransform:'uppercase',marginBottom:6}}>Signed in as</div>
             <div style={{color:'#fff',fontSize:13,fontWeight:600}}>👤 {currentUser?.username}</div>
             <div style={{color:'rgba(255,255,255,0.35)',fontSize:11,marginTop:2,textTransform:'capitalize'}}>{currentUser?.role}</div>
+            {currentUser&&briefingUrl!==null&&(BRIEFING_RE.test(briefingUrl)
+              ? <a href={briefingUrl} target="_blank" rel="noopener noreferrer" title="Open your Daily Briefing (Claude) in a new tab"
+                  style={{display:'inline-block',marginTop:8,color:'#7dd3fc',fontSize:12,fontWeight:600,textDecoration:'none'}}>📰 Daily Briefing ↗</a>
+              : <div style={{marginTop:8,color:'rgba(255,255,255,0.35)',fontSize:11}} title="Add your briefing link in ⚙ Account & Users → Daily Briefing">Daily Briefing: not set up yet</div>)}
           </div>
 
           {/* Module navigation */}
@@ -3808,7 +3856,8 @@ function App() {
             <select className="select-sm" value={filterSector} onChange={e=>setFilterSector(e.target.value)}><option value="">All Sectors</option><option>Commercial</option><option>Federal</option></select>
             <select className="select-sm" value={filterLabel} onChange={e=>setFilterLabel(e.target.value)}><option value="">All Labels</option>{LABEL_DEFS.map(l=><option key={l.id} value={l.id}>{l.text}</option>)}</select>
             <select className="select-sm" value={filterSource} onChange={e=>setFilterSource(e.target.value)}><option value="">All Sources</option>{SOURCES.map(s=><option key={s}>{s}</option>)}</select>
-            {hasFilters&&<button className="btn btn-ghost btn-sm" onClick={()=>{setFilterStage('');setFilterLabel('');setFilterSource('');setFilterSector('');}}>Clear ×</button>}
+            <select className="select-sm" value={filterOwner} onChange={e=>setFilterOwner(e.target.value)} title="Lead owner"><option value="">All Owners</option>{myMember&&<option value="__me">My leads ({myMember})</option>}{teamMembers.map(m=><option key={m}>{m}</option>)}<option value="__none">Unassigned</option></select>
+            {hasFilters&&<button className="btn btn-ghost btn-sm" onClick={()=>{setFilterStage('');setFilterLabel('');setFilterSource('');setFilterSector('');setFilterOwner('');}}>Clear ×</button>}
           </div>
           <div className="spacer"/>
           {checkedIds.size>0&&<button className="btn btn-danger btn-sm" onClick={deleteSelected}>🗑 Delete ({checkedIds.size})</button>}
@@ -3831,6 +3880,7 @@ function App() {
                   <thead><tr>
                     <th style={{width:36}}><input type="checkbox" className="cb" checked={allChecked} onChange={toggleAll}/></th>
                     <th onClick={()=>toggleSort('name')}>Name / Org <SI k="name"/></th>
+                    <th onClick={()=>toggleSort('owner')}>Owner <SI k="owner"/></th>
                     <th onClick={()=>toggleSort('stage')}>Stage <SI k="stage"/></th>
                     <th onClick={()=>toggleSort('followUpDate')}>Follow-Up <SI k="followUpDate"/></th>
                     <th onClick={()=>toggleSort('value')}>Value <SI k="value"/></th>
@@ -3846,6 +3896,7 @@ function App() {
                         <tr key={lead.id} className={`lead-row${selected?.id===lead.id?' selected':''}`} onClick={()=>setSelected(selected?.id===lead.id?null:lead)}>
                           <td onClick={e=>{e.stopPropagation();toggleCheck(lead.id);}}><input type="checkbox" className="cb" checked={checkedIds.has(lead.id)} onChange={()=>{}} onClick={e=>{e.stopPropagation();toggleCheck(lead.id);}}/></td>
                           <td><div className="lead-name">{lead.name}</div>{lead.org&&<div className="lead-org">{lead.org}</div>}</td>
+                          <td style={{fontSize:12,whiteSpace:'nowrap'}}>{(lead.owner||lead.assignedTo)?<span style={{fontWeight:(lead.owner||lead.assignedTo)===myMember?600:400}}>{lead.owner||lead.assignedTo}</span>:<span style={{color:'var(--text-muted)'}}>—</span>}</td>
                           <td><StageBadge stage={lead.stage}/></td>
                           <td>{lead.followUpDate?<span className={`fu-date-cell${ov?' fu-overdue':td?' fu-today':''}`}>{ov&&'⚠ '}{fmtDate(lead.followUpDate)}</span>:<span style={{color:'var(--text-muted)',fontSize:12}}>—</span>}</td>
                           <td>{lead.value?<span className="lead-value">{fmtCurrency(lead.value)}</span>:<span className="no-value">—</span>}</td>
@@ -3867,15 +3918,15 @@ function App() {
               </div>
             )}
           </div>
-          {selected&&<SidePanel lead={selected} onClose={()=>setSelected(null)} onUpdate={updateLead} onDelete={deleteLead} onAdvanceStage={advanceStage} token={token} currentUser={currentUser}/>}
+          {selected&&<SidePanel lead={selected} onClose={()=>setSelected(null)} onUpdate={updateLead} onDelete={deleteLead} onAdvanceStage={advanceStage} token={token} currentUser={currentUser} teamMembers={teamMembers}/>}
         </div>
-        {showModal&&<LeadModal onSave={addLead} onClose={()=>setShowModal(false)}/>}
+        {showModal&&<LeadModal onSave={addLead} onClose={()=>setShowModal(false)} teamMembers={teamMembers} defaultOwner={myMember}/>}
       </>}
 
         </div>{/* /module-content */}
       </div>{/* /app-body */}
 
-      {showUsers&&<UserManagementModal token={token} currentUser={currentUser} onClose={()=>setShowUsers(false)}/>}
+      {showUsers&&<UserManagementModal token={token} currentUser={currentUser} onClose={()=>setShowUsers(false)} teamMembers={settings.teamMembers||DEFAULT_SETTINGS.teamMembers} onSignatureUpdate={s=>{ setMyProfile(s||{}); setBriefingUrl((s&&s.briefingUrl)||''); }}/>}
       {showHelp&&<HelpModal onClose={()=>setShowHelp(false)}/>}
     </div>
   );

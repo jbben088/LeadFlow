@@ -9,6 +9,7 @@
 const fs   = require('fs');
 const path = require('path');
 const { templateEmail, attachDraft } = require('./followup-email');
+const { ownerForUser } = require('./lead-owner');
 
 const SCAN_DIR = process.env.LEADFLOW_SCAN_DIR || path.join(__dirname, 'card-scans');
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;           // decoded image limit
@@ -97,6 +98,7 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
       notes: [{ id: uid('n'), text: noteLines, createdAt: now }],
       activities: [], createdAt: now, updatedAt: now, lastActivity: null,
       sourceModule: 'Card Scan', whereMet, cardImage,
+      owner: ownerForUser(db, s.username), createdBy: s.username,
       cardReviewPending: pending, cardScanNotes: notesText, cardParsed, ocrText,
     };
     // Template follow-up draft as a placeholder (no API). The morning clean-up rewrites it with the

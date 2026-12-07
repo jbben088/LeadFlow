@@ -19,6 +19,7 @@ Sign in once with Microsoft/Google SSO (`@redhawkfederal.com`, `@redhawkdigital.
 - If nothing can be read, you can still save the photo. The lead is named "Card not read: review" and is filled in from the photo in the morning.
 
 ## What gets saved
+- Owner: the team member of whoever scanned it (see "Lead Owner" in the main README).
 - One lead per card: stage `Target`. Source comes from the dropdown (default `Conference / Event`), and the labels are `src-card-scan` and `card-review` (removed after the review).
 - `whereMet` is exactly what you typed. It shows as **Where Met** in the lead panel, can be edited in the lead form, and opens the Outreach email ("It was great meeting you at …").
 - Notes hold your notes, plus the mobile number, address and website from the card.
