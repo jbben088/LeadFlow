@@ -281,7 +281,7 @@ const LABEL_DEFS = [
   {id:'plt-aws',text:'AWS / Azure',bg:'#fef3c7',color:'#b45309',group:'Platform'},
   {id:'plt-other',text:'Other ERP',bg:'#f3f4f6',color:'#374151',group:'Platform'},
 ];
-const SOURCES        = ['LinkedIn','Referral / Warm Intro','Conference / Event','Government / RFP','Cold Email','Cold Call','Partner','TAAD','LeadFlow','Other'];
+const SOURCES        = ['LinkedIn','Referral / Warm Intro','Conference / Event','Government / RFP','Cold Email','Cold Call','Partner','TAAD','Blinq','LeadFlow','Other'];
 const SERVICE_LINES  = ['Business Transformation','AI & Integration (CDX)','Applied AI & Automation','Digital Experience','Cybersecurity / Zero-Trust'];
 const PLATFORMS      = ['SAP','Oracle','Microsoft Dynamics','Salesforce','AWS','Azure','IBM','Legacy / Custom','Unknown','Other'];
 const COMPANY_SIZES  = ['Startup (<50 emp)','SMB (50–500)','Mid-Market (500–2K)','Enterprise (2K+)','Federal Agency','DoD / Military'];
@@ -480,7 +480,7 @@ function LoginScreen({onLogin, setupRequired}) {
         )}
       </div>
       <div style={{color:'#475569',fontSize:12}}>
-        {setupRequired ? 'First-time setup — create admin credentials' : 'Access restricted to @redhawkdigital.ai and @agr-us.com'}
+        {setupRequired ? 'First-time setup — create admin credentials' : 'Access restricted to @redhawkdigital.ai, @redhawkfederal.com and @agr-us.com'}
       </div>
     </div>
   );
@@ -1090,7 +1090,7 @@ function LeadModal({lead, onSave, onClose}) {
             <div className="form-group"><label>SECTOR</label><select value={form.sector||'Commercial'} onChange={set('sector')}><option>Commercial</option><option>Federal</option></select></div>
           </div>
           <div className="form-row">
-            <div className="form-group"><label>SOURCE</label><select value={form.source} onChange={set('source')}>{SOURCES.map(s=><option key={s}>{s}</option>)}</select></div>
+            <div className="form-group"><label>SOURCE</label><select value={form.source} onChange={set('source')}>{SOURCES.map(s=><option key={s}>{s}</option>)}</select></div><div className="form-group"><label>WHERE MET</label><input value={form.whereMet||''} onChange={set('whereMet')} placeholder="Event or place you met" /></div>
             <div className="form-group"><label>CONNECTION STRENGTH</label><select value={form.connectionStrength||CONN_STRENGTHS[2]} onChange={set('connectionStrength')}>{CONN_STRENGTHS.map(s=><option key={s}>{s}</option>)}</select></div>
           </div>
           <Sec title="Opportunity"/>
@@ -1276,6 +1276,8 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token, cu
               <span className="info-label">LinkedIn</span><span className="info-value">{lead.linkedIn?<a href={lead.linkedIn.startsWith('http')?lead.linkedIn:'https://'+lead.linkedIn} target="_blank" rel="noreferrer">View Profile ↗</a>:'—'}</span>
               <span className="info-label">Connection</span><span className="info-value" style={{fontSize:12}}>{lead.connectionStrength||'—'}</span>
               <span className="info-label">Source</span><span className="info-value"><span className="source-badge">{lead.source}</span></span>
+              {lead.whereMet&&(<><span className="info-label">Where Met</span><span className="info-value">{lead.whereMet}</span></>)}
+              {lead.cardImage&&(<><span className="info-label">Business Card</span><span className="info-value"><a href="#" onClick={async e=>{e.preventDefault();const w=window.open('','_blank');const r=await fetch('/api/card-image?file='+encodeURIComponent(lead.cardImage),{headers:{'x-session-token':sessionStorage.getItem('lf_token')||''}});if(!r.ok){w&&w.close();alert('Card photo not found.');return;}const u=URL.createObjectURL(await r.blob());if(w)w.location=u;else window.open(u,'_blank');}}>View photo ↗</a></span></>)}
               <span className="info-label">Added</span><span className="info-value">{fmtDate(lead.createdAt)}</span>
               <span className="info-label">Last Activity</span><span className="info-value">{lead.lastActivity?fmtDate(lead.lastActivity):'—'}</span>
             </div>
@@ -2189,9 +2191,12 @@ function ScriptModal({lead, onClose, token, currentUser}) {
   const subject = `${company} — Quick thought on ${svc}`;
 
   // Use painSnip as its own sentence — never embed raw research text as a grammatical clause
-  const opportunityHook = painSnip
+  // Met in person (Blinq card, card scan, or Where Met filled in): open with that instead of a cold intro.
+  const metHook = lead.whereMet ? `It was great meeting you at ${lead.whereMet}, and I wanted to follow up while it's fresh.` : '';
+  const coldHook = painSnip
     ? `I came across ${company} recently and wanted to reach out.\n\n${painSnip.charAt(0).toUpperCase() + painSnip.slice(1)}${painSnip.endsWith('.') ? '' : '.'}`
     : `I came across ${company} and wanted to reach out — specifically because of what I'm hearing from other ${industry} leaders right now.`;
+  const opportunityHook = metHook ? (painSnip ? `${metHook}\n\n${painSnip.charAt(0).toUpperCase() + painSnip.slice(1)}${painSnip.endsWith('.') ? '' : '.'}` : metHook) : coldHook;
 
   const redhawkBlurbFull = `Redhawk Digital Solutions is an Irving, TX-based business transformation firm with 30+ years of hands-on execution experience across ERP modernization, supply chain, finance systems, AI integration, and cybersecurity — for both commercial and government organizations.
 

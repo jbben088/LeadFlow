@@ -1,0 +1,10 @@
+{
+  "name": "LeadFlow Card Scan",
+  "short_name": "Card Scan",
+  "start_url": "/scan",
+  "scope": "/scan",
+  "display": "standalone",
+  "background_color": "#F4F6F8",
+  "theme_color": "#0E2841",
+  "icons": [{ "src": "/scan-icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

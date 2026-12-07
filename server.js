@@ -39,7 +39,9 @@ const txn      = fn => { db.exec('BEGIN'); try { fn(); db.exec('COMMIT'); } catc
 const SESSION_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days — survives server restarts
 
 // ── SSO / OAuth2 ───────────────────────────────────────────────────────────────
-const ALLOWED_DOMAINS = ['redhawkdigital.ai', 'agr-us.com'];
+const ALLOWED_DOMAINS = ['redhawkdigital.ai', 'agr-us.com', 'redhawkfederal.com'];
+// OAuth states started from the mobile card scanner (/scan): their callback returns to /scan.
+const scanOAuthStates = new Set();
 
 // Short-lived nonce store to prevent CSRF on OAuth callbacks (TTL: 10 min)
 const oauthStates = new Map();
@@ -223,6 +225,7 @@ R('GET', '/auth/google', (req, res) => {
     res.writeHead(400, {'Content-Type':'text/plain'}); return res.end('Google SSO not configured.');
   }
   const state = newOAuthState();
+  if (new URL('http://x' + req.url).searchParams.get('next') === 'scan') scanOAuthStates.add(state);
   const params = new URLSearchParams({
     client_id: s.googleClientId,
     redirect_uri: ssoBaseUrl() + '/auth/google/callback',
@@ -242,6 +245,7 @@ R('GET', '/auth/google/callback', async (req, res) => {
   const state = qs.get('state');
   const err   = qs.get('error');
   const base  = ssoBaseUrl();
+  const toScan = scanOAuthStates.delete(state);
 
   if (err || !code || !verifyOAuthState(state)) {
     res.writeHead(302, { Location: '/?sso_error=' + encodeURIComponent(err || 'Invalid or expired login attempt. Please try again.') });
@@ -274,12 +278,12 @@ R('GET', '/auth/google/callback', async (req, res) => {
   const session = createSsoSession(email, name);
   if (!session) {
     console.log('[sso] Google: domain not allowed for', email);
-    res.writeHead(302, { Location: '/?sso_error=' + encodeURIComponent('Access denied. Only @redhawkdigital.ai and @agr-us.com accounts may access LeadFlow.') });
+    res.writeHead(302, { Location: '/?sso_error=' + encodeURIComponent('Access denied. Only @redhawkdigital.ai, @redhawkfederal.com and @agr-us.com accounts may access LeadFlow.') });
     return res.end();
   }
 
   console.log('[auth] SSO Google login:', email, '(' + session.role + ')');
-  res.writeHead(302, { Location: base + '/?sso_token=' + session.token + '&sso_user=' + encodeURIComponent(session.username) + '&sso_role=' + session.role });
+  res.writeHead(302, { Location: base + (toScan ? '/scan' : '/') + '?sso_token=' + session.token + '&sso_user=' + encodeURIComponent(session.username) + '&sso_role=' + session.role });
   res.end();
 });
 
@@ -290,6 +294,7 @@ R('GET', '/auth/microsoft', (req, res) => {
     res.writeHead(400, {'Content-Type':'text/plain'}); return res.end('Microsoft SSO not configured.');
   }
   const state = newOAuthState();
+  if (new URL('http://x' + req.url).searchParams.get('next') === 'scan') scanOAuthStates.add(state);
   const params = new URLSearchParams({
     client_id: s.microsoftClientId,
     redirect_uri: ssoBaseUrl() + '/auth/microsoft/callback',
@@ -308,6 +313,7 @@ R('GET', '/auth/microsoft/callback', async (req, res) => {
   const state = qs.get('state');
   const err   = qs.get('error_description') || qs.get('error');
   const base  = ssoBaseUrl();
+  const toScan = scanOAuthStates.delete(state);
 
   if (err || !code || !verifyOAuthState(state)) {
     res.writeHead(302, { Location: '/?sso_error=' + encodeURIComponent(err || 'Invalid or expired login attempt. Please try again.') });
@@ -341,12 +347,12 @@ R('GET', '/auth/microsoft/callback', async (req, res) => {
   const session = createSsoSession(email, name);
   if (!session) {
     console.log('[sso] Microsoft: domain not allowed for', email);
-    res.writeHead(302, { Location: '/?sso_error=' + encodeURIComponent('Access denied. Only @redhawkdigital.ai and @agr-us.com accounts may access LeadFlow.') });
+    res.writeHead(302, { Location: '/?sso_error=' + encodeURIComponent('Access denied. Only @redhawkdigital.ai, @redhawkfederal.com and @agr-us.com accounts may access LeadFlow.') });
     return res.end();
   }
 
   console.log('[auth] SSO Microsoft login:', email, '(' + session.role + ')');
-  res.writeHead(302, { Location: base + '/?sso_token=' + session.token + '&sso_user=' + encodeURIComponent(session.username) + '&sso_role=' + session.role });
+  res.writeHead(302, { Location: base + (toScan ? '/scan' : '/') + '?sso_token=' + session.token + '&sso_user=' + encodeURIComponent(session.username) + '&sso_role=' + session.role });
   res.end();
 });
 
@@ -2287,6 +2293,9 @@ R('POST', '/api/export-leads', (req, res) => {
   res.end(toCsv(changed));
   console.log(`[export] Manual export: ${changed.length} leads`);
 });
+
+// ── Business-card scanner (/scan) ──────────────────────────────────────────────
+require('./scan-card')({ R, db, requireAuth, jsonRes, parseBody, getSettings, callAnthropicAPI, logUsage, isUnderBudget });
 
 // ── Static files ───────────────────────────────────────────────────────────────
 const MIME = {'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.ico':'image/x-icon'};

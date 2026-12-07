@@ -31,3 +31,6 @@ Thumbs.db
 
 # Claude Code session files
 .claude/
+
+# Business-card scan photos (personal data)
+card-scans/
