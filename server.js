@@ -2295,7 +2295,7 @@ R('POST', '/api/export-leads', (req, res) => {
 });
 
 // ── Business-card scanner (/scan) ──────────────────────────────────────────────
-require('./scan-card')({ R, db, requireAuth, jsonRes, parseBody, getSettings, callAnthropicAPI, logUsage, isUnderBudget });
+require('./scan-card')({ R, db, requireAuth, jsonRes, parseBody });  // no Claude API use (OCR runs on the phone)
 
 // ── Static files ───────────────────────────────────────────────────────────────
 const MIME = {'.html':'text/html','.js':'application/javascript','.css':'text/css','.json':'application/json','.ico':'image/x-icon'};

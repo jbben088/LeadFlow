@@ -1,25 +1,20 @@
 // ── Business-card scanner ─────────────────────────────────────────────────────
-// Mobile page (/scan) that photographs a business card, reads it with Claude Haiku vision,
-// lets the user review/edit plus add "Where met" and notes, and saves ONE new lead into
-// Active Leads. Saves are idempotent on the phone-generated clientId, so a queued scan that
-// is retried after the laptop comes back online never creates a duplicate.
+// Mobile page (/scan) that photographs a business card, reads it ON THE PHONE with Tesseract.js
+// OCR (no Claude API call, no credits), lets the user review/edit plus add "Where we met" and
+// notes, and saves ONE new lead into Active Leads. Scanned leads are flagged
+// `cardReviewPending` so the morning clean-up (card-review.js, run from a Claude Code session on
+// the laptop) can correct the OCR against the photo and write the personalized follow-up draft.
+// Saves are idempotent on the phone-generated clientId, so a queued scan that is retried after
+// the laptop comes back online never creates a duplicate.
 const fs   = require('fs');
 const path = require('path');
-const { claudeEmail, attachDraft } = require('./followup-email');
+const { templateEmail, attachDraft } = require('./followup-email');
 
 const SCAN_DIR = process.env.LEADFLOW_SCAN_DIR || path.join(__dirname, 'card-scans');
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;           // decoded image limit
 const FIELDS = ['name', 'title', 'company', 'email', 'phone', 'mobile', 'address', 'website', 'linkedIn'];
 const SOURCES_OK = ['LinkedIn','Referral / Warm Intro','Conference / Event','Government / RFP','Cold Email','Cold Call','Partner','TAAD','Blinq','LeadFlow','Other'];
-
-const PROMPT = `You are reading a photo of a business card (or a contact screen). Extract the contact details exactly as printed.
-Return ONLY a JSON object, no prose, with these string keys:
-name, title, company, email, phone, mobile, address, website, linkedIn, confidence
-- phone: main office/direct number; mobile: cell number if separately labelled (else "").
-- address: one line, comma separated.
-- website / linkedIn: as printed (no invented URLs).
-- confidence: "high", "medium" or "low" for the read overall.
-Use "" for anything not on the card. Never guess or invent values.`;
+const UNREAD_NAME = 'Card not read: review';
 
 const clean = v => (typeof v === 'string' ? v : '').trim().slice(0, 500);
 const uid   = p => `${p}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
@@ -30,35 +25,10 @@ function decodeImage(image) {
   if (!m) return null;
   const buf = Buffer.from(m[3], 'base64');
   if (!buf.length || buf.length > MAX_IMAGE_BYTES) return null;
-  return { mediaType: m[1], ext: m[2] === 'jpeg' ? 'jpg' : m[2], base64: m[3], buf };
+  return { mediaType: m[1], ext: m[2] === 'jpeg' ? 'jpg' : m[2], buf };
 }
 
-function parseJsonLoose(text) {
-  if (!text) return null;
-  const s = text.indexOf('{'), e = text.lastIndexOf('}');
-  if (s < 0 || e <= s) return null;
-  try { return JSON.parse(text.slice(s, e + 1)); } catch { return null; }
-}
-
-module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseBody, getSettings, callAnthropicAPI, logUsage, isUnderBudget }) {
-
-  async function readCard(img) {
-    const apiKey = (getSettings().anthropicApiKey || '').trim();
-    if (!apiKey) throw new Error('No Anthropic API key configured in LeadFlow settings.');
-    if (!isUnderBudget()) throw new Error('Monthly API budget reached.');
-    const resp = await callAnthropicAPI(apiKey, [{ role: 'user', content: [
-      { type: 'image', source: { type: 'base64', media_type: img.mediaType, data: img.base64 } },
-      { type: 'text', text: PROMPT },
-    ] }], 800);
-    if (!resp || resp.type === 'error' || !Array.isArray(resp.content)) throw new Error((resp && resp.error && resp.error.message) || 'Card reader did not respond.');
-    if (resp.usage) logUsage(resp.usage.input_tokens || 0, resp.usage.output_tokens || 0, 'card_scan');
-    const text = resp.content.filter(c => c.type === 'text').map(c => c.text).join('');
-    const out = parseJsonLoose(text);
-    if (!out) throw new Error('Could not read the card. Try a sharper, closer photo.');
-    const fields = {}; FIELDS.forEach(k => fields[k] = clean(out[k]));
-    fields.confidence = ['high', 'medium', 'low'].includes(out.confidence) ? out.confidence : 'medium';
-    return fields;
-  }
+module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseBody }) {
 
   function findDuplicates(f) {
     const email = (f.email || '').toLowerCase();
@@ -72,20 +42,9 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
     return hits;
   }
 
-  // Read a card photo → extracted fields (nothing is saved).
-  R('POST', '/api/scan-card', async (req, res) => {
-    if (!requireAuth(req, res)) return;
-    const { image } = await parseBody(req);
-    const img = decodeImage(image);
-    if (!img) return jsonRes(res, 400, { ok: false, error: 'Send a JPEG, PNG or WebP photo under 6 MB.' });
-    try {
-      const fields = await readCard(img);
-      jsonRes(res, 200, { ok: true, fields, duplicates: findDuplicates(fields) });
-    } catch (e) { console.error('[scan] read failed:', e.message); jsonRes(res, 502, { ok: false, error: e.message }); }
-  });
-
-  // Save one scanned contact as a new Active Lead. If fields are missing (a scan queued while
-  // offline before it could be read), the card is read here first.
+  // Save one scanned contact as a new Active Lead. Fields come from the phone's OCR + the user's
+  // edits. A photo with no readable fields still saves (named "Card not read: review") so the
+  // morning clean-up can read it from the photo.
   R('POST', '/api/scan-card/save', async (req, res) => {
     const s = requireAuth(req, res); if (!s) return;
     const body = await parseBody(req);
@@ -97,20 +56,18 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
     if (existing) { const d = JSON.parse(existing.data); return jsonRes(res, 200, { ok: true, already: true, lead: { id: d.id, name: d.name, org: d.org }, draft: d.followUpEmail || null }); }
 
     const img = body.image ? decodeImage(body.image) : null;
-    let f = {}; FIELDS.forEach(k => f[k] = clean((body.fields || {})[k]));
-    let autoRead = false;
-    if (!f.name && !f.email && !f.phone) {
-      if (!img) return jsonRes(res, 400, { ok: false, error: 'Enter at least a name, email or phone.' });
-      try { f = { ...f, ...(await readCard(img)) }; autoRead = true; }
-      catch (e) { return jsonRes(res, 502, { ok: false, error: e.message }); }
-    }
-    if (!body.force) {
+    if (body.image && !img) return jsonRes(res, 400, { ok: false, error: 'Send a JPEG, PNG or WebP photo under 6 MB.' });
+    const f = {}; FIELDS.forEach(k => f[k] = clean((body.fields || {})[k]));
+    if (!f.name && !f.email && !f.phone && !img) return jsonRes(res, 400, { ok: false, error: 'Enter at least a name, email or phone.' });
+    if (!body.force && (f.name || f.email)) {
       const dups = findDuplicates({ email: f.email, name: f.name, company: f.company });
       if (dups.length) return jsonRes(res, 409, { ok: false, duplicate: true, duplicates: dups, fields: f, error: 'This contact is already in LeadFlow.' });
     }
 
     const whereMet = clean(body.whereMet);
     const notesText = clean(body.notes).slice(0, 4000);
+    const ocrText = (typeof body.ocrText === 'string' ? body.ocrText : '').slice(0, 4000);
+    const cardParsed = {}; FIELDS.forEach(k => cardParsed[k] = clean((body.parsed || {})[k]));
     const source = SOURCES_OK.includes(body.source) ? body.source : 'Conference / Event';
     const now = new Date().toISOString();
     let cardImage = '';
@@ -119,34 +76,38 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
       cardImage = `${clientId}.${img.ext}`;
       fs.writeFileSync(path.join(SCAN_DIR, cardImage), img.buf);
     }
+    // Anything with a photo (OCR is a first guess) or notes (draft to personalize) goes to the morning review.
+    const pending = !!(img || notesText);
     const noteLines = [
       whereMet ? `Where met: ${whereMet}` : '',
       notesText,
       [f.mobile && `Mobile: ${f.mobile}`, f.address && `Address: ${f.address}`, f.website && `Website: ${f.website}`].filter(Boolean).join('\n'),
-      autoRead ? 'Card was read automatically after an offline scan: please check the details.' : '',
+      pending ? 'Card details were read on the phone (OCR) and are waiting for the morning review.' : '',
       `Added from a business-card scan by ${s.username}.`,
     ].filter(Boolean).join('\n\n');
 
     let lead = {
-      id: leadId, name: f.name || f.email || 'Unknown contact', org: f.company, title: f.title, email: f.email,
-      phone: f.phone || f.mobile, linkedIn: f.linkedIn, website: f.website, address: f.address,
+      id: leadId, name: f.name || f.email || UNREAD_NAME, org: f.company, title: f.title, email: f.email,
+      phone: f.phone || f.mobile, mobile: f.mobile, linkedIn: f.linkedIn, website: f.website, address: f.address,
       stage: 'Target', source, sector: 'Commercial', value: null, serviceLine: '', platform: '', industry: '', companySize: '', painPoint: '',
       connectionStrength: 'Warm — mutual connection / known',
       nextAction: whereMet ? `Follow up: met at ${whereMet}` : 'Follow up after meeting',
       followUpDate: /^\d{4}-\d{2}-\d{2}$/.test(body.followUpDate || '') ? body.followUpDate : '', closeDate: '',
-      labels: ['commercial', 'warm', 'src-card-scan'],
+      labels: ['commercial', 'warm', 'src-card-scan', ...(pending ? ['card-review'] : [])],
       notes: [{ id: uid('n'), text: noteLines, createdAt: now }],
       activities: [], createdAt: now, updatedAt: now, lastActivity: null,
       sourceModule: 'Card Scan', whereMet, cardImage,
+      cardReviewPending: pending, cardScanNotes: notesText, cardParsed, ocrText,
     };
-    // Follow-up email draft, stored on the lead (Blair sends it later from LeadFlow's Outreach window).
+    // Template follow-up draft as a placeholder (no API). The morning clean-up rewrites it with the
+    // notes worked in. Drafts stay in LeadFlow; Blair sends them from the lead's Outreach window.
     if (body.draftEmail !== false && lead.email) {
-      const draft = await claudeEmail(lead, notesText, { getSettings, callAnthropicAPI, logUsage, isUnderBudget });
-      lead = attachDraft(lead, draft, { by: s.username, nowIso: now });
+      lead = attachDraft(lead, { ...templateEmail(lead), method: 'template' }, { by: s.username, nowIso: now });
+      if (pending) lead.followUpEmail.awaitingReview = true;
     }
     db.prepare('INSERT OR IGNORE INTO leads (id, data) VALUES (?, ?)').run(lead.id, JSON.stringify(lead));
-    console.log(`[scan] lead saved: ${lead.name} (${lead.org || 'no company'}) by ${s.username}${lead.followUpEmail ? ' + follow-up draft (' + lead.followUpEmail.method + ')' : ''}`);
-    jsonRes(res, 200, { ok: true, lead: { id: lead.id, name: lead.name, org: lead.org }, draft: lead.followUpEmail || null });
+    console.log(`[scan] lead saved: ${lead.name} (${lead.org || 'no company'}) by ${s.username}${pending ? ' [card review pending]' : ''}${lead.followUpEmail ? ' + template draft' : ''}`);
+    jsonRes(res, 200, { ok: true, lead: { id: lead.id, name: lead.name, org: lead.org }, draft: lead.followUpEmail || null, reviewPending: pending });
   });
 
   // Update the saved follow-up email draft on one lead (only that lead's row is touched).
@@ -158,7 +119,7 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
     if (typeof subject !== 'string' || typeof body !== 'string' || !body.trim()) return jsonRes(res, 400, { ok: false, error: 'Subject and body required' });
     const d = JSON.parse(row.data);
     const nowIso = new Date().toISOString();
-    d.followUpEmail = { ...(d.followUpEmail || { status: 'draft', createdAt: nowIso }), subject: subject.slice(0, 200), body: body.slice(0, 6000), updatedAt: nowIso };
+    d.followUpEmail = { ...(d.followUpEmail || { status: 'draft', createdAt: nowIso }), subject: subject.slice(0, 200), body: body.slice(0, 6000), updatedAt: nowIso, editedByUser: true };
     d.updatedAt = nowIso;
     db.prepare('UPDATE leads SET data=? WHERE id=?').run(JSON.stringify(d), d.id);
     jsonRes(res, 200, { ok: true, draft: d.followUpEmail });
@@ -177,16 +138,25 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
   });
 
   // Public static assets for the scanner page (no data in any of them).
+  const NM = path.join(__dirname, 'node_modules');
+  const JS = 'application/javascript; charset=utf-8';
   const STATIC = {
-    '/scan':                 ['scan.html', 'text/html; charset=utf-8'],
-    '/scan.webmanifest':     ['scan.webmanifest', 'application/manifest+json'],
-    '/scan-sw.js':           ['scan-sw.js', 'application/javascript; charset=utf-8'],
-    '/scan-icon.svg':        ['scan-icon.svg', 'image/svg+xml'],
+    '/scan':                 [path.join(__dirname, 'scan', 'scan.html'), 'text/html; charset=utf-8', 'no-cache'],
+    '/scan.webmanifest':     [path.join(__dirname, 'scan', 'scan.webmanifest'), 'application/manifest+json', 'no-cache'],
+    '/scan-sw.js':           [path.join(__dirname, 'scan', 'scan-sw.js'), JS, 'no-cache'],
+    '/scan-icon.svg':        [path.join(__dirname, 'scan', 'scan-icon.svg'), 'image/svg+xml', 'no-cache'],
+    '/scan/card-parse.js':   [path.join(__dirname, 'scan', 'card-parse.js'), JS, 'no-cache'],
+    // Tesseract.js OCR engine, served locally so the phone never calls a CDN (allowlist, no path input).
+    '/scan/ocr/tesseract.min.js': [path.join(NM, 'tesseract.js', 'dist', 'tesseract.min.js'), JS, 'public, max-age=604800'],
+    '/scan/ocr/worker.min.js':    [path.join(NM, 'tesseract.js', 'dist', 'worker.min.js'), JS, 'public, max-age=604800'],
+    '/scan/ocr/lang/eng.traineddata.gz': [path.join(NM, '@tesseract.js-data', 'eng', '4.0.0_best_int', 'eng.traineddata.gz'), 'application/octet-stream', 'public, max-age=604800'],
   };
-  for (const [url, [file, type]] of Object.entries(STATIC)) {
-    R('GET', url, (req, res) => fs.readFile(path.join(__dirname, 'scan', file), (err, data) => {
+  for (const v of ['relaxedsimd-lstm', 'simd-lstm', 'lstm'])
+    STATIC[`/scan/ocr/core/tesseract-core-${v}.wasm.js`] = [path.join(NM, 'tesseract.js-core', `tesseract-core-${v}.wasm.js`), JS, 'public, max-age=604800'];
+  for (const [url, [file, type, cache]] of Object.entries(STATIC)) {
+    R('GET', url, (req, res) => fs.readFile(file, (err, data) => {
       if (err) { res.writeHead(404); return res.end('Not found'); }
-      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-cache' });
+      res.writeHead(200, { 'Content-Type': type, 'Cache-Control': cache });
       res.end(data);
     }));
   }

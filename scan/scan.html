@@ -122,7 +122,7 @@
     </div>
     <div class="card">
       <h2>Where you met</h2>
-      <label for="f_whereMet">Where met</label>
+      <label for="f_whereMet">Where we met</label>
       <input id="f_whereMet" list="whereMetList" placeholder="e.g. the Space Coast Chamber mixer" autocomplete="off">
       <datalist id="whereMetList"></datalist>
       <label for="f_notes">Notes</label>
@@ -157,6 +157,7 @@
 
 <div class="footer hidden" id="saveBar"><div class="inner"><button class="btn primary" id="saveBtn" type="button">Save to LeadFlow</button></div></div>
 
+<script src="/scan/card-parse.js"></script>
 <script>
 (() => {
   const FIELDS = ['name','title','company','email','phone','mobile','address','website','linkedIn'];
@@ -210,7 +211,7 @@
       const row = document.createElement('div'); row.className = 'qitem';
       const img = document.createElement('img'); if (it.image) img.src = it.image; row.appendChild(img);
       const t = document.createElement('div'); t.className = 't';
-      t.textContent = `${it.fields.name || it.fields.email || 'Card not read yet'}${it.whereMet ? ' · ' + it.whereMet : ''}`;
+      t.textContent = `${it.fields.name || it.fields.email || 'Card not read: review'}${it.whereMet ? ' · ' + it.whereMet : ''}`;
       if (it.problem) { const p = document.createElement('div'); p.className = 'muted'; p.textContent = it.problem; t.appendChild(p); }
       row.appendChild(t);
       const b = document.createElement('button'); b.className = 'btn secondary small'; b.type = 'button'; b.textContent = 'Open';
@@ -313,26 +314,44 @@
     if (!d || !d.length) return msg('dupMsg');
     msg('dupMsg', 'warn', 'Already in LeadFlow: ' + d.map(x => `${x.name}${x.org ? ' (' + x.org + ')' : ''}${x.stage ? ' — ' + x.stage : ''}`).join('; ') + '. Saving will add a second lead.');
   }
+  // ── on-phone OCR (Tesseract.js, served by LeadFlow; no AI, no API credits) ──
+  let ocrWorker = null, ocrLoading = null, ocrProgress = null;
+  const loadScript = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load the card reader.')); document.head.appendChild(s); });
+  function getWorker() {
+    if (ocrWorker) return Promise.resolve(ocrWorker);
+    if (!ocrLoading) ocrLoading = (async () => {
+      if (!window.Tesseract) await loadScript('/scan/ocr/tesseract.min.js');
+      const o = location.origin;   // the OCR worker runs from a blob URL, so every path must be absolute
+      return Tesseract.createWorker('eng', 1, {
+        workerPath: o + '/scan/ocr/worker.min.js', corePath: o + '/scan/ocr/core', langPath: o + '/scan/ocr/lang',
+        logger: m => ocrProgress && ocrProgress(m),
+      });
+    })().then(w => (ocrWorker = w)).catch(e => { ocrLoading = null; throw e; });
+    return ocrLoading;
+  }
   async function readCard() {
     if (!current || !current.image) return;
     const btnState = $('saveBtn').disabled;
     $('saveBtn').disabled = true; $('retryRead').classList.add('hidden');
-    $('readMsg').innerHTML = '<div class="msg info" style="display:flex;gap:10px;align-items:center"><span class="spinner" style="border-color:rgba(14,40,65,.25);border-top-color:#0E2841"></span>Reading the card…</div>';
+    const busy = text => { $('readMsg').innerHTML = '<div class="msg info" style="display:flex;gap:10px;align-items:center"><span class="spinner" style="border-color:rgba(14,40,65,.25);border-top-color:#0E2841"></span><span></span></div>'; $('readMsg').querySelector('span:last-child').textContent = text; };
+    busy(ocrWorker ? 'Reading the card…' : 'Loading the card reader (first scan only)…');
     const id = current.clientId;
+    ocrProgress = m => { if (current && current.clientId === id && m.status === 'recognizing text') busy(`Reading the card… ${Math.round((m.progress || 0) * 100)}%`); };
     try {
-      const { status, body } = await api('/api/scan-card', { method: 'POST', body: JSON.stringify({ image: current.image }) }, 60000);
+      const w = await getWorker();
+      const { data } = await w.recognize(current.image);
       if (!current || current.clientId !== id) return;
-      setNet('on');
-      if (status !== 200) { msg('readMsg', 'err', body.error || 'Could not read the card.'); $('retryRead').classList.remove('hidden'); return; }
-      FIELDS.forEach(k => { const el = $('f_' + k); if (!el.value && body.fields[k]) { el.value = body.fields[k]; el.classList.add('hl'); } });
-      current.duplicates = body.duplicates; showDups(body.duplicates);
-      msg('readMsg', body.fields.confidence === 'low' ? 'warn' : 'ok', body.fields.confidence === 'low' ? 'Read with low confidence. Please check every field.' : 'Card read. Highlighted fields were filled in. Check them, then save.');
+      const parsed = window.parseCard ? parseCard(data.text || '') : {};
+      current.ocrText = data.text || ''; current.parsed = {}; FIELDS.forEach(k => current.parsed[k] = parsed[k] || '');
+      let filled = 0;
+      FIELDS.forEach(k => { const el = $('f_' + k); if (!el.value && parsed[k]) { el.value = parsed[k]; el.classList.add('hl'); filled++; } });
+      if (!filled) msg('readMsg', 'warn', "Couldn't read much from this photo. Type the key details, or just save: the photo is checked in the morning review.");
+      else msg('readMsg', (data.confidence || 0) < 60 ? 'warn' : 'ok', 'Highlighted fields are a best guess from the photo. Fix anything obvious, then save; the details are checked against the photo in the morning review.');
     } catch (e) {
       if (!current || current.clientId !== id) return;
-      if (e instanceof NetErr) { setNet('off'); msg('readMsg', 'warn', 'LeadFlow is offline. Add where you met and any notes, then Save: the card is read and saved automatically when the laptop is reachable.'); }
-      else msg('readMsg', 'err', e.message);
+      msg('readMsg', 'warn', (e instanceof Error ? e.message : String(e)) + ' You can still type the details, or just save: the photo is checked in the morning review.');
       $('retryRead').classList.remove('hidden');
-    } finally { $('saveBtn').disabled = btnState; }
+    } finally { ocrProgress = null; $('saveBtn').disabled = btnState; }
   }
   $('retryRead').onclick = readCard;
   $('cancelBtn').onclick = async () => {
@@ -345,7 +364,7 @@
     const fields = {}; FIELDS.forEach(k => fields[k] = $('f_' + k).value.trim());
     return { ...current, fields, whereMet: $('f_whereMet').value.trim(), notes: $('f_notes').value.trim(), source: $('f_source').value, followUpDate: $('f_followUpDate').value, draftEmail: $('f_draftEmail').checked };
   }
-  const payload = (it, force) => ({ clientId: it.clientId, image: it.image, fields: it.fields, whereMet: it.whereMet, notes: it.notes, source: it.source, followUpDate: it.followUpDate, draftEmail: it.draftEmail !== false, force: !!force });
+  const payload = (it, force) => ({ clientId: it.clientId, image: it.image, fields: it.fields, whereMet: it.whereMet, notes: it.notes, source: it.source, followUpDate: it.followUpDate, draftEmail: it.draftEmail !== false, ocrText: it.ocrText || '', parsed: it.parsed || null, force: !!force });
 
   // ── follow-up draft (after save) ──
   let draftLeadId = null;
@@ -376,7 +395,7 @@
   $('saveBtn').onclick = async () => {
     const it = collect();
     if (!it.fields.name && !it.fields.email && !it.fields.phone && !it.image) return msg('saveMsg', 'err', 'Enter at least a name, email or phone.');
-    if (!it.whereMet && !confirm('No "Where met" entered. Save anyway?')) return $('f_whereMet').focus();
+    if (!it.whereMet && !confirm('No "Where we met" entered. Save anyway?')) return $('f_whereMet').focus();
     rememberWhere(it.whereMet);
     const force = !!(current.duplicates && current.duplicates.length);
     const btn = $('saveBtn'); btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Saving…';
@@ -385,7 +404,7 @@
       setNet('on');
       if (status === 200) {
         if (current.fromQueue) await qDel(it.clientId);
-        startScreen(); msg('startMsg', 'ok', `Saved ${body.lead.name}${body.lead.org ? ' (' + body.lead.org + ')' : ''} to Active Leads${body.already ? ' (it was already saved)' : ''}.${body.draft ? ' A follow-up email draft is below.' : (it.draftEmail && !it.fields.email ? ' No email address, so no follow-up draft.' : '')}`);
+        startScreen(); msg('startMsg', 'ok', `Saved ${body.lead.name}${body.lead.org ? ' (' + body.lead.org + ')' : ''} to Active Leads${body.already ? ' (it was already saved)' : ''}.${body.reviewPending ? ' The details and the email get a final check in the morning review.' : ''}${body.draft ? ' A follow-up email draft is below.' : (it.draftEmail && !it.fields.email ? ' No email address, so no follow-up draft.' : '')}`);
         showDraft(body.lead, body.draft);
       } else if (status === 409) {
         current = { ...it, duplicates: body.duplicates }; showDups(body.duplicates);
