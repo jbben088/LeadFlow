@@ -1325,7 +1325,7 @@ function SidePanel({lead, onClose, onUpdate, onDelete, onAdvanceStage, token, cu
       {showActModal&&<ActivityModal onSave={addActivity} onClose={()=>setShowActModal(false)}/>}
       {editingAct&&<ActivityModal initial={editingAct} onSave={saveEditAct} onClose={()=>setEditingAct(null)}/>}
       {showEditModal&&<LeadModal lead={lead} onSave={u=>{onUpdate({...lead,...u});setShowEditModal(false);}} onClose={()=>setShowEditModal(false)}/>}
-      {showScript&&<ScriptModal lead={lead} onClose={()=>setShowScript(false)} token={token} currentUser={currentUser}/>}
+      {showScript&&<ScriptModal lead={lead} onClose={()=>setShowScript(false)} onUpdate={onUpdate} token={token} currentUser={currentUser}/>}
     </>
   );
 }
@@ -2157,8 +2157,9 @@ function DashboardModule({leads, teamMembers, token, currentUser}) {
 }
 
 // ─── SCRIPT MODAL ─────────────────────────────────────────────────────────────
-function ScriptModal({lead, onClose, token, currentUser}) {
+function ScriptModal({lead, onClose, onUpdate, token, currentUser}) {
   const [tab, setTab] = useState('email');
+  const savedDraft = lead.followUpEmail || null;   // follow-up drafted at import / card scan; stays here until sent
   const [userSig, setUserSig] = useState(null);
 
   useEffect(()=>{
@@ -2266,12 +2267,19 @@ ${sig}`;
 [VOICEMAIL — if no answer]
 "Hi ${firstName}, ${callerName} from ${callerCompany}. We're a 30-year business transformation firm — ERP, supply chain, AI, cybersecurity — completely technology-agnostic, and we execute, not just advise. One thing worth mentioning: we built a platform called CDX that solves the data silo problem — connecting your ERP, finance, supply chain, and operational systems into one trusted source of truth without replacing what you already have. The U.S. Navy runs it as their enterprise interoperability backbone. We bring that same capability to commercial clients. I think there may be something worth a quick conversation. I'll send a short email as well. Hope to connect — thanks."`;
 
-  const [emailBody, setEmailBody] = useState(emailTemplate);
+  const [emailBody, setEmailBody] = useState(savedDraft ? savedDraft.body : emailTemplate);
+  const [emailSubject, setEmailSubject] = useState(savedDraft ? savedDraft.subject : subject);
+  const [draftNote, setDraftNote] = useState('');
+  const saveDraft = () => {
+    const ts = now();
+    onUpdate({...lead, followUpEmail:{...(savedDraft||{status:'draft',createdAt:ts}), subject:emailSubject, body:emailBody, updatedAt:ts}});
+    setDraftNote('Draft saved.');
+  };
   const [linkedInBody, setLinkedInBody] = useState(linkedInTemplate);
   const [phoneBody, setPhoneBody] = useState(phoneTemplate);
 
   const openEmail = () => {
-    const url = `mailto:${lead.email||''}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(emailBody)}`;
+    const url = `mailto:${lead.email||''}?subject=${encodeURIComponent(emailSubject)}&body=${encodeURIComponent(emailBody)}`;
     window.open(url,'_blank');
   };
   const copy = text => navigator.clipboard.writeText(text).then(()=>alert('Copied to clipboard.')).catch(()=>alert('Select all and copy manually.'));
@@ -2291,7 +2299,8 @@ ${sig}`;
         </div>
         <div className="modal-body">
           {tab==='email'&&<>
-            <div style={{fontSize:12,color:'var(--text-muted)',padding:'4px 0'}}>Subject: <strong style={{color:'var(--text)'}}>{subject}</strong></div>
+            {savedDraft&&<div style={{fontSize:12,background:'var(--rh-gold-light)',padding:'6px 10px',borderRadius:'var(--radius)',borderLeft:'3px solid var(--rh-gold)'}}>📝 Saved follow-up draft from {fmtDate(savedDraft.createdAt)}{savedDraft.method==='claude'?' (personalized from your meeting notes)':''}. Review it, then click "Open in Email App" to send.</div>}
+            <div style={{fontSize:12,color:'var(--text-muted)',padding:'4px 0',display:'flex',alignItems:'center',gap:6}}>Subject: <input value={emailSubject} onChange={e=>{setEmailSubject(e.target.value);setDraftNote('');}} style={{flex:1,fontSize:13,fontWeight:600,padding:'4px 8px',border:'1px solid var(--border)',borderRadius:'var(--radius)'}}/></div>
             <div style={{fontSize:11,color:'var(--text-muted)'}}>Edit below, then click "Open in Email App" to draft in your default email client.</div>
             <textarea className="script-preview" value={emailBody} onChange={e=>setEmailBody(e.target.value)}/>
             {!lead.email&&<div style={{fontSize:12,color:'var(--warning)',background:'#fff8f0',padding:'6px 10px',borderRadius:'var(--radius)',borderLeft:'3px solid var(--rh-gold)'}}>⚠ No email address on file — add one in the lead record before sending.</div>}
@@ -2309,6 +2318,8 @@ ${sig}`;
           <button className="btn btn-ghost" onClick={()=>copy(tab==='email'?emailBody:tab==='linkedin'?linkedInBody:phoneBody)}>📋 Copy to Clipboard</button>
           <div style={{display:'flex',gap:10}}>
             <button className="btn btn-ghost" onClick={onClose}>Close</button>
+            {tab==='email'&&draftNote&&<span style={{alignSelf:'center',fontSize:12,color:'var(--success)'}}>{draftNote}</span>}
+            {tab==='email'&&onUpdate&&<button className="btn btn-ghost" onClick={saveDraft} title="Keep this email on the lead until you're ready to send">💾 Save Draft</button>}
             {tab==='email'&&<button className="btn btn-primary" onClick={openEmail}>✉️ Open in Email App</button>}
             {tab==='linkedin'&&<a href={liUrl} target="_blank" rel="noreferrer" className="btn btn-primary" style={{textDecoration:'none',background:'#0077b5'}}>💼 Open LinkedIn Profile</a>}
           </div>

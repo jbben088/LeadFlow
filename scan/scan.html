@@ -95,6 +95,17 @@
     <input type="file" id="camInput" accept="image/*" capture="environment" class="hidden">
     <input type="file" id="pickInput" accept="image/*" class="hidden">
     <div id="startMsg"></div>
+    <div class="card hidden" id="draftCard" style="margin-top:14px">
+      <h2>Follow-up email draft</h2>
+      <p class="muted" style="margin:0 0 6px">Saved on the lead in LeadFlow. Nothing is sent: send it from the lead's 📧 Scripts → Email when you're ready.</p>
+      <label for="d_subject">Subject</label><input id="d_subject">
+      <label for="d_body">Email</label><textarea id="d_body" style="min-height:260px"></textarea>
+      <div id="draftMsg"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn secondary" id="draftDone" type="button">Done</button>
+        <button class="btn primary" id="draftSave" type="button">Save changes</button>
+      </div>
+    </div>
     <div class="card hidden" id="queueCard" style="margin-top:14px">
       <div class="row" style="align-items:center"><h2 style="flex:3">Waiting to sync</h2><button class="btn secondary small" id="syncBtn" type="button">Sync now</button></div>
       <p class="muted" style="margin:0 0 6px">These are saved on this phone and go into LeadFlow when the laptop is reachable.</p>
@@ -120,6 +131,9 @@
         <div><label for="f_source">Source</label><select id="f_source"></select></div>
         <div><label for="f_followUpDate">Follow up on</label><input id="f_followUpDate" type="date"></div>
       </div>
+      <label style="display:flex;align-items:center;gap:10px;text-transform:none;font-size:15px;color:var(--text);font-weight:500;margin-top:14px">
+        <input type="checkbox" id="f_draftEmail" checked style="width:22px;height:22px;flex:none"> Draft a follow-up email (saved in LeadFlow, not sent)
+      </label>
     </div>
     <div class="card">
       <h2>Contact</h2>
@@ -250,7 +264,7 @@
   }
 
   // ── capture ──
-  function startScreen() { current = null; show('startView'); $('who').textContent = localStorage.getItem(LS.user) ? '· ' + localStorage.getItem(LS.user).split('@')[0] : ''; renderQueue(); }
+  function startScreen() { current = null; show('startView'); showDraft(null, null); $('who').textContent = localStorage.getItem(LS.user) ? '· ' + localStorage.getItem(LS.user).split('@')[0] : ''; renderQueue(); }
   $('scanBtn').onclick = () => $('camInput').click();
   $('pickBtn').onclick = () => $('pickInput').click();
   $('manualBtn').onclick = () => openReview({ clientId: newId(), image: null, fields: {} });
@@ -289,6 +303,7 @@
     $('f_notes').value = item.notes || '';
     $('f_source').value = item.source || 'Conference / Event';
     $('f_followUpDate').value = item.followUpDate || '';
+    $('f_draftEmail').checked = item.draftEmail !== false;
     msg('readMsg'); msg('saveMsg'); showDups(item.duplicates);
     $('retryRead').classList.add('hidden');
     if (item.problem) msg('saveMsg', 'warn', item.problem);
@@ -328,9 +343,29 @@
 
   function collect() {
     const fields = {}; FIELDS.forEach(k => fields[k] = $('f_' + k).value.trim());
-    return { ...current, fields, whereMet: $('f_whereMet').value.trim(), notes: $('f_notes').value.trim(), source: $('f_source').value, followUpDate: $('f_followUpDate').value };
+    return { ...current, fields, whereMet: $('f_whereMet').value.trim(), notes: $('f_notes').value.trim(), source: $('f_source').value, followUpDate: $('f_followUpDate').value, draftEmail: $('f_draftEmail').checked };
   }
-  const payload = (it, force) => ({ clientId: it.clientId, image: it.image, fields: it.fields, whereMet: it.whereMet, notes: it.notes, source: it.source, followUpDate: it.followUpDate, force: !!force });
+  const payload = (it, force) => ({ clientId: it.clientId, image: it.image, fields: it.fields, whereMet: it.whereMet, notes: it.notes, source: it.source, followUpDate: it.followUpDate, draftEmail: it.draftEmail !== false, force: !!force });
+
+  // ── follow-up draft (after save) ──
+  let draftLeadId = null;
+  function showDraft(lead, draft) {
+    draftLeadId = draft ? lead.id : null;
+    $('draftCard').classList.toggle('hidden', !draft);
+    msg('draftMsg');
+    if (!draft) return;
+    $('d_subject').value = draft.subject; $('d_body').value = draft.body;
+  }
+  $('draftDone').onclick = () => showDraft(null, null);
+  $('draftSave').onclick = async () => {
+    if (!draftLeadId) return;
+    $('draftSave').disabled = true;
+    try {
+      const { status, body } = await api('/api/lead/followup-draft', { method: 'POST', body: JSON.stringify({ leadId: draftLeadId, subject: $('d_subject').value, body: $('d_body').value }) });
+      msg('draftMsg', status === 200 ? 'ok' : 'err', status === 200 ? 'Draft updated in LeadFlow.' : (body.error || 'Could not save the draft.'));
+    } catch (e) { msg('draftMsg', 'err', e instanceof NetErr ? 'LeadFlow is not reachable. Try again when connected.' : e.message); }
+    finally { $('draftSave').disabled = false; }
+  };
   function rememberWhere(w) {
     if (!w) return; localStorage.setItem(LS.where, w);
     const list = JSON.parse(localStorage.getItem(LS.whereList) || '[]').filter(x => x !== w); list.unshift(w);
@@ -350,7 +385,8 @@
       setNet('on');
       if (status === 200) {
         if (current.fromQueue) await qDel(it.clientId);
-        startScreen(); msg('startMsg', 'ok', `Saved ${body.lead.name}${body.lead.org ? ' (' + body.lead.org + ')' : ''} to Active Leads${body.already ? ' (it was already saved)' : ''}.`);
+        startScreen(); msg('startMsg', 'ok', `Saved ${body.lead.name}${body.lead.org ? ' (' + body.lead.org + ')' : ''} to Active Leads${body.already ? ' (it was already saved)' : ''}.${body.draft ? ' A follow-up email draft is below.' : (it.draftEmail && !it.fields.email ? ' No email address, so no follow-up draft.' : '')}`);
+        showDraft(body.lead, body.draft);
       } else if (status === 409) {
         current = { ...it, duplicates: body.duplicates }; showDups(body.duplicates);
         msg('saveMsg', 'warn', 'This person looks like they are already in LeadFlow. Tap Save again to add them anyway, or Discard.');

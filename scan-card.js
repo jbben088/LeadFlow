@@ -5,6 +5,7 @@
 // is retried after the laptop comes back online never creates a duplicate.
 const fs   = require('fs');
 const path = require('path');
+const { claudeEmail, attachDraft } = require('./followup-email');
 
 const SCAN_DIR = process.env.LEADFLOW_SCAN_DIR || path.join(__dirname, 'card-scans');
 const MAX_IMAGE_BYTES = 6 * 1024 * 1024;           // decoded image limit
@@ -93,7 +94,7 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
     const leadId = `scan-${clientId}`;
 
     const existing = db.prepare('SELECT data FROM leads WHERE id=?').get(leadId);
-    if (existing) { const d = JSON.parse(existing.data); return jsonRes(res, 200, { ok: true, already: true, lead: { id: d.id, name: d.name, org: d.org } }); }
+    if (existing) { const d = JSON.parse(existing.data); return jsonRes(res, 200, { ok: true, already: true, lead: { id: d.id, name: d.name, org: d.org }, draft: d.followUpEmail || null }); }
 
     const img = body.image ? decodeImage(body.image) : null;
     let f = {}; FIELDS.forEach(k => f[k] = clean((body.fields || {})[k]));
@@ -126,7 +127,7 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
       `Added from a business-card scan by ${s.username}.`,
     ].filter(Boolean).join('\n\n');
 
-    const lead = {
+    let lead = {
       id: leadId, name: f.name || f.email || 'Unknown contact', org: f.company, title: f.title, email: f.email,
       phone: f.phone || f.mobile, linkedIn: f.linkedIn, website: f.website, address: f.address,
       stage: 'Target', source, sector: 'Commercial', value: null, serviceLine: '', platform: '', industry: '', companySize: '', painPoint: '',
@@ -138,9 +139,29 @@ module.exports = function registerScanCard({ R, db, requireAuth, jsonRes, parseB
       activities: [], createdAt: now, updatedAt: now, lastActivity: null,
       sourceModule: 'Card Scan', whereMet, cardImage,
     };
+    // Follow-up email draft, stored on the lead (Blair sends it later from LeadFlow's Outreach window).
+    if (body.draftEmail !== false && lead.email) {
+      const draft = await claudeEmail(lead, notesText, { getSettings, callAnthropicAPI, logUsage, isUnderBudget });
+      lead = attachDraft(lead, draft, { by: s.username, nowIso: now });
+    }
     db.prepare('INSERT OR IGNORE INTO leads (id, data) VALUES (?, ?)').run(lead.id, JSON.stringify(lead));
-    console.log(`[scan] lead saved: ${lead.name} (${lead.org || 'no company'}) by ${s.username}`);
-    jsonRes(res, 200, { ok: true, lead: { id: lead.id, name: lead.name, org: lead.org } });
+    console.log(`[scan] lead saved: ${lead.name} (${lead.org || 'no company'}) by ${s.username}${lead.followUpEmail ? ' + follow-up draft (' + lead.followUpEmail.method + ')' : ''}`);
+    jsonRes(res, 200, { ok: true, lead: { id: lead.id, name: lead.name, org: lead.org }, draft: lead.followUpEmail || null });
+  });
+
+  // Update the saved follow-up email draft on one lead (only that lead's row is touched).
+  R('POST', '/api/lead/followup-draft', async (req, res) => {
+    if (!requireAuth(req, res)) return;
+    const { leadId, subject, body } = await parseBody(req);
+    const row = db.prepare('SELECT data FROM leads WHERE id=?').get(String(leadId || ''));
+    if (!row) return jsonRes(res, 404, { ok: false, error: 'Lead not found' });
+    if (typeof subject !== 'string' || typeof body !== 'string' || !body.trim()) return jsonRes(res, 400, { ok: false, error: 'Subject and body required' });
+    const d = JSON.parse(row.data);
+    const nowIso = new Date().toISOString();
+    d.followUpEmail = { ...(d.followUpEmail || { status: 'draft', createdAt: nowIso }), subject: subject.slice(0, 200), body: body.slice(0, 6000), updatedAt: nowIso };
+    d.updatedAt = nowIso;
+    db.prepare('UPDATE leads SET data=? WHERE id=?').run(JSON.stringify(d), d.id);
+    jsonRes(res, 200, { ok: true, draft: d.followUpEmail });
   });
 
   // Card photo for a lead (signed-in users only).
