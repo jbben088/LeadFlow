@@ -329,6 +329,49 @@
     })().then(w => (ocrWorker = w)).catch(e => { ocrLoading = null; throw e; });
     return ocrLoading;
   }
+  // ── image clean-up before OCR ──
+  // 1) Find the card (bright, low-colour block) and cut away the background, which otherwise
+  //    produces junk text. 2) Enlarge it. 3) Make a black-and-white copy using a local threshold,
+  //    so light grey print (often the name) becomes solid black. Both copies are read and merged.
+  const loadImg = src => new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error('Could not open that photo.')); i.src = src; });
+  function findCard(c) {
+    const w = c.width, h = c.height, d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    const m = new Uint8Array(w * h);
+    for (let i = 0; i < w * h; i++) { const r = d[4*i], g = d[4*i+1], b = d[4*i+2], mx = Math.max(r, g, b), mn = Math.min(r, g, b); m[i] = mx > 170 && mx - mn < 60 ? 1 : 0; }
+    const span = (arr, n, th) => { let best = [0, 0], s = -1; for (let i = 0; i <= arr.length; i++) { const on = i < arr.length && arr[i] / n > th; if (on && s < 0) s = i; if (!on && s >= 0) { if (i - s > best[1] - best[0]) best = [s, i]; s = -1; } } return best; };
+    const rows = new Float64Array(h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) rows[y] += m[y*w + x];
+    const [y0, y1] = span(rows, w, 0.35);
+    const cols = new Float64Array(w); for (let y = y0; y < y1; y++) for (let x = 0; x < w; x++) cols[x] += m[y*w + x];
+    const [x0, x1] = span(cols, Math.max(1, y1 - y0), 0.5);
+    const ok = (x1 - x0) > w * 0.3 && (y1 - y0) > h * 0.1;
+    return ok ? { x0, y0, x1, y1 } : { x0: 0, y0: 0, x1: w, y1: h };
+  }
+  function cropScale(c, b) {
+    const pad = 8, x0 = Math.max(0, b.x0 - pad), y0 = Math.max(0, b.y0 - pad), x1 = Math.min(c.width, b.x1 + pad), y1 = Math.min(c.height, b.y1 + pad);
+    const s = Math.min(2, 2400 / Math.max(x1 - x0, y1 - y0));
+    const o = document.createElement('canvas'); o.width = Math.round((x1 - x0) * s); o.height = Math.round((y1 - y0) * s);
+    const ctx = o.getContext('2d'); ctx.imageSmoothingQuality = 'high'; ctx.drawImage(c, x0, y0, x1 - x0, y1 - y0, 0, 0, o.width, o.height);
+    return o;
+  }
+  function binarize(src, win = 41, k = 0.06) {
+    const w = src.width, h = src.height, d = src.getContext('2d').getImageData(0, 0, w, h).data, g = new Float32Array(w * h);
+    for (let i = 0; i < w * h; i++) g[i] = 0.299*d[4*i] + 0.587*d[4*i+1] + 0.114*d[4*i+2];
+    const W1 = w + 1, I = new Float64Array(W1 * (h + 1));
+    for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < w; x++) { row += g[y*w + x]; I[(y+1)*W1 + x + 1] = I[y*W1 + x + 1] + row; } }
+    const r = Math.max(8, Math.round(win / 2)), out = document.createElement('canvas'); out.width = w; out.height = h;
+    const octx = out.getContext('2d'), od = octx.createImageData(w, h);
+    for (let y = 0; y < h; y++) { const ya = Math.max(0, y - r), yb = Math.min(h, y + r + 1);
+      for (let x = 0; x < w; x++) { const xa = Math.max(0, x - r), xb = Math.min(w, x + r + 1);
+        const mean = (I[yb*W1 + xb] - I[ya*W1 + xb] - I[yb*W1 + xa] + I[ya*W1 + xa]) / ((yb - ya) * (xb - xa));
+        const v = g[y*w + x] < mean * (1 - k) ? 0 : 255, p = 4 * (y*w + x); od.data[p] = od.data[p+1] = od.data[p+2] = v; od.data[p+3] = 255; } }
+    octx.putImageData(od, 0, 0); return out;
+  }
+  async function ocrImages(dataUrl) {
+    const img = await loadImg(dataUrl), c = document.createElement('canvas'); c.width = img.width; c.height = img.height; c.getContext('2d').drawImage(img, 0, 0);
+    const card = cropScale(c, findCard(c));
+    return [card, binarize(card)];
+  }
+
   async function readCard() {
     if (!current || !current.image) return;
     const btnState = $('saveBtn').disabled;
@@ -339,8 +382,14 @@
     ocrProgress = m => { if (current && current.clientId === id && m.status === 'recognizing text') busy(`Reading the card… ${Math.round((m.progress || 0) * 100)}%`); };
     try {
       const w = await getWorker();
-      const { data } = await w.recognize(current.image);
+      const [plainImg, bwImg] = await ocrImages(current.image);
+      let pass = 0;
+      ocrProgress = m => { if (current && current.clientId === id && m.status === 'recognizing text') busy(`Reading the card… ${Math.round(((pass + (m.progress || 0)) / 2) * 100)}%`); };
+      const r1 = (await w.recognize(plainImg)).data; pass = 1;
+      const r2 = (await w.recognize(bwImg)).data;
       if (!current || current.clientId !== id) return;
+      // Plain read first (its lines win on conflicts), then the high-contrast read for anything it missed.
+      const data = { text: `${r1.text || ''}\n${r2.text || ''}`, confidence: Math.max(r1.confidence || 0, r2.confidence || 0) };
       const parsed = window.parseCard ? parseCard(data.text || '') : {};
       current.ocrText = data.text || ''; current.parsed = {}; FIELDS.forEach(k => current.parsed[k] = parsed[k] || '');
       let filled = 0;
